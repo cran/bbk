@@ -60,7 +60,7 @@ nob_data = function(
     lastNObservations = last_n,
     accept = "application/vnd.sdmx.genericdata+xml;version=2.1"
   )
-  parse_nob_data(xml)
+  parse_sdmx_data(xml)
 }
 
 #' Fetch Norges Bank (NoB) metadata
@@ -105,7 +105,7 @@ nob_metadata = function(type, id = NULL, lang = "en") {
 #' Retrieve the dimension structure for a given dataflow from the Norges Bank SDMX Web Service.
 #'
 #' @param id (`character(1)`)\cr
-#'   The id of the data structure definition to query (e.g., `"NB_EXR"`).
+#'   The id of the data structure definition to query (e.g., `"DSD_EXR"`).
 #' @returns A [data.table::data.table()] with columns:
 #'   \item{id}{The dimension id (e.g., `"FREQ"`, `"BASE_CUR"`)}
 #'   \item{position}{The position of the dimension in the series key}
@@ -124,55 +124,12 @@ nob_dimension = function(id) {
   sdmx_dimension(xml)
 }
 
-parse_nob_data = function(xml) {
-  series = xml2::xml_find_all(xml, ".//generic:Series")
-  res = map(series, function(x) {
-    series_key = x |>
-      xml2::xml_find_first("./generic:SeriesKey") |>
-      xml2::xml_children()
-    nms = series_key |>
-      xml2::xml_attr("id") |>
-      tolower()
-    series_key = series_key |>
-      xml2::xml_attr("value") |>
-      setNames(nms) |>
-      as.list()
-
-    attrs = x |>
-      xml2::xml_find_first("./generic:Attributes") |>
-      xml2::xml_children()
-    nms = attrs |>
-      xml2::xml_attr("id") |>
-      tolower()
-    attrs = attrs |>
-      xml2::xml_attr("value") |>
-      setNames(nms) |>
-      as.list()
-
-    data = c(series_key, attrs)
-    data = data[names(data) %nin% c("collection", "calculated", "decimals", "unit_mult")]
-    data$key = paste(series_key, collapse = ".")
-    data$freq = sdmx_freq(data$freq)
-
-    entries = xml2::xml_find_all(x, "./generic:Obs[generic:ObsValue]")
-    data$date = entries |>
-      xml2::xml_find_all(".//generic:ObsDimension") |>
-      xml2::xml_attr("value") |>
-      parse_date(data$freq)
-
-    data$value = entries |>
-      xml2::xml_find_all(".//generic:ObsValue") |>
-      xml2::xml_attr("value") |>
-      as.numeric()
-
-    as.data.table(data)
-  })
-  res = res |>
-    rbindlist(fill = TRUE) |>
-    setcolorder(col_order, skip_absent = TRUE)
-  res[]
-}
-
 nob = function(resource, ..., accept = NULL) {
-  sdmx_request("https://data.norges-bank.no/api", resource, \(resp) sdmx_error_body(resp), ..., accept = accept)
+  sdmx_request(
+    "https://data.norges-bank.no/api",
+    resource,
+    \(resp) sdmx_error_body(resp),
+    ...,
+    accept = accept
+  )
 }

@@ -134,8 +134,8 @@ snb_metadata = function(key, lang = "en") {
 }
 
 parse_snb_metadata = function(json, key) {
-  dt = data.table(
-    id = key,
+  as.data.table(list(
+    key = key,
     title = json$title %||% NA_character_,
     sub_title = json$subTitle %||% NA_character_,
     publishing_title = json$publishingTitle %||% NA_character_,
@@ -143,9 +143,7 @@ parse_snb_metadata = function(json, key) {
     frequency = json$frequencySpecification %||% NA_character_,
     source = json$source %||% NA_character_,
     has_multiple_sources = json$hasMultipleSources %||% NA
-  )
-  setnames(dt, "id", "key")
-  dt
+  ))
 }
 
 #' Fetch Swiss National Bank (SNB) table of contents
@@ -233,12 +231,15 @@ snb_page_view_time = function() {
   snb_json("/json/application/properties")$pageViewTime
 }
 
+# errors are JSON served as text/plain, so the body is parsed regardless of its content type
 snb_error_body = function(resp) {
-  body = resp_body_string(resp, "UTF-8")
-  if (startsWith(body, "<")) {
-    return(c("SNB API request failed.", "See docs at <https://data.snb.ch/en>"))
-  }
-  msg = jsonlite::fromJSON(body)
   docs = "See docs at <https://data.snb.ch/en>"
-  c(msg$message, docs)
+  if (!resp_has_body(resp)) {
+    return(docs)
+  }
+  msg = tryCatch(
+    jsonlite::parse_json(resp_body_string(resp, "UTF-8"))$message,
+    error = \(e) NULL
+  )
+  c(msg, docs)
 }

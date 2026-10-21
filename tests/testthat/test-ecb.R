@@ -9,6 +9,8 @@ test_that("ecb_data input validation works", {
   expect_error(ecb_data("EXR", 1L))
   expect_error(ecb_data("EXR", TRUE))
   expect_error(ecb_data("EXR", NA))
+  expect_error(ecb_data("EXR", NA_character_), "Contains missing values")
+  expect_error(ecb_data("EXR", character()), "Must have length >= 1")
   # start_period should be a character(1) or NULL
   expect_error(ecb_data("abcde", "abc", start_period = 1L))
   expect_error(ecb_data("abcde", "abc", start_period = TRUE))
@@ -43,7 +45,7 @@ test_that("ecb_data passes updated_after as updatedAfter", {
     captured <<- req
     httr2::response(200L, headers = "content-type: application/xml", body = charToRaw("<x/>"))
   })
-  local_mocked_bindings(parse_ecb_data = function(xml) data.table())
+  local_mocked_bindings(parse_ecb_data = \(xml) data.table())
   ecb_data("EXR", "D.USD.EUR.SP00.A", updated_after = as.Date("2024-06-01"))
   expect_match(captured$url, "updatedAfter=2024-06-01T00%3A00%3A00Z")
 })
@@ -52,7 +54,7 @@ test_that("parse_bbk_data works", {
   body = xml2::read_xml(test_path("fixtures", "ecb-data.xml"))
   actual = parse_ecb_data(body)
   expect_data_table(actual, min.rows = 1L)
-  expect_identical(unique(actual$key), "D.USD.EUR.SP00.A")
+  expect_set_equal(actual$key, "D.USD.EUR.SP00.A")
   expect_date(actual$date)
 
   body = xml2::read_xml(test_path("fixtures", "ecb-data-fm.xml"))
@@ -130,7 +132,7 @@ test_that("parse_ecb_data ignores observation level attributes", {
   )
   actual = parse_ecb_data(body)
   expect_identical(actual$value, c(1, 2))
-  expect_false("obs_status" %in% names(actual))
+  expect_names(names(actual), disjunct.from = "obs_status")
 })
 
 test_that("ecb_dimension input validation works", {

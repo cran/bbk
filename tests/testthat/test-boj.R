@@ -7,6 +7,8 @@ test_that("boj_data input validation works", {
   expect_error(boj_data("FM08", 1L))
   expect_error(boj_data("FM08", TRUE))
   expect_error(boj_data("FM08", NULL))
+  expect_error(boj_data("FM08", NA_character_), "Contains missing values")
+  expect_error(boj_data("FM08", character()), "Must have length >= 1")
   # start_date
   expect_error(boj_data("FM08", "FXERD01", start_date = TRUE))
   expect_error(boj_data("FM08", "FXERD01", start_date = c("a", "b")))
@@ -23,16 +25,16 @@ test_that("parse_boj_data works", {
   expect_data_table(actual, min.rows = 1L)
   expect_date(actual$date)
   expect_numeric(actual$value)
-  expect_true(all(c("date", "key", "value", "freq") %in% names(actual)))
-  expect_true("FXERD01" %in% actual$key)
-  expect_identical(unique(actual$freq), "daily")
+  expect_names(names(actual), must.include = c("date", "key", "value", "freq"))
+  expect_choice("FXERD01", actual$key)
+  expect_set_equal(actual$freq, "daily")
 })
 
 test_that("parse_boj_data handles empty response", {
   json = list(RESULTSET = list())
   actual = parse_boj_data(json)
   expect_data_table(actual, nrows = 0L)
-  expect_true(all(c("date", "key", "value") %in% names(actual)))
+  expect_names(names(actual), must.include = c("date", "key", "value"))
 })
 
 test_that("boj_data follows NEXTPOSITION across pages", {
@@ -54,8 +56,8 @@ test_that("boj_data follows NEXTPOSITION across pages", {
   ))
 
   x = boj_data("FM08", c("A", "B", "C"))
-  expect_identical(sort(unique(x$key)), c("A", "B", "C"))
-  expect_identical(nrow(x), 3L)
+  expect_set_equal(x$key, c("A", "B", "C"))
+  expect_shape(x, nrow = 3L)
 })
 
 test_that("boj_metadata input validation works", {
@@ -70,9 +72,9 @@ test_that("parse_boj_metadata works", {
   json = jsonlite::fromJSON(test_path("fixtures", "boj-metadata.json"), simplifyVector = FALSE)
   actual = parse_boj_metadata(json)
   expect_data_table(actual, min.rows = 1L)
-  expect_true(all(c("code", "name", "unit", "frequency", "category") %in% names(actual)))
-  expect_true("FXERD01" %in% actual$code)
-  expect_true(all(nzchar(actual$code)))
+  expect_names(names(actual), must.include = c("code", "name", "unit", "frequency", "category"))
+  expect_choice("FXERD01", actual$code)
+  expect_all_true(nzchar(actual$code))
 })
 
 test_that("parse_boj_metadata handles empty response", {
@@ -105,11 +107,23 @@ test_that("boj_freq maps correctly", {
 })
 
 test_that("assert_boj_date works", {
-  expect_silent(assert_boj_date(NULL))
-  expect_silent(assert_boj_date("202501"))
-  expect_silent(assert_boj_date("2025"))
-  expect_silent(assert_boj_date(2025L))
+  expect_no_error(assert_boj_date(NULL))
+  expect_no_error(assert_boj_date("202501"))
+  expect_no_error(assert_boj_date("2025"))
+  expect_no_error(assert_boj_date(2025L))
   expect_error(assert_boj_date(TRUE))
   expect_error(assert_boj_date("abc"))
   expect_error(assert_boj_date(c("a", "b")))
+})
+
+test_that("boj_error_body only parses JSON error bodies", {
+  json = httr2::response_json(400L, body = list(STATUS = 400L, MESSAGE = "Invalid database name"))
+  expect_identical(boj_error_body(json), "Invalid database name")
+  html = httr2::response(
+    503L,
+    headers = list("content-type" = "text/html"),
+    body = charToRaw("<html><body>Maintenance</body></html>")
+  )
+  expect_null(boj_error_body(html))
+  expect_null(boj_error_body(httr2::response(500L, body = raw())))
 })

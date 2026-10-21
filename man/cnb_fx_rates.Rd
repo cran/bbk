@@ -19,7 +19,8 @@ A calendar year, returning rates for all currencies on every working day of that
 exclusive with \code{date}. Default \code{NULL}.}
 
 \item{lang}{(\code{character(1)})\cr
-Language for the country and currency names, either \code{"EN"} or \code{"CZ"}. Default \code{"EN"}.}
+Language for the country and currency names, either \code{"EN"} or \code{"CZ"}. With \code{year}, the names
+are taken from the first and last fixings of that year. Default \code{"EN"}.}
 }
 \value{
 A \code{\link[data.table:data.table]{data.table::data.table()}} with the requested exchange rates. The \code{rate} is the amount
@@ -67,6 +68,7 @@ Other data:
 \code{\link[=cnb_fx_other_rates]{cnb_fx_other_rates()}},
 \code{\link[=cnb_pribor]{cnb_pribor()}},
 \code{\link[=ecb_data]{ecb_data()}},
+\code{\link[=nbb_data]{nbb_data()}},
 \code{\link[=nbp_fx_rates]{nbp_fx_rates()}},
 \code{\link[=nbp_gold]{nbp_gold()}},
 \code{\link[=nob_data]{nob_data()}},

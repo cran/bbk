@@ -3,6 +3,8 @@ test_that("boe_data input validation works", {
   expect_error(boe_data(123L))
   expect_error(boe_data(NULL))
   expect_error(boe_data(NA))
+  expect_error(boe_data(NA_character_), "Contains missing values")
+  expect_error(boe_data(character()), "Must have length >= 1")
   # start_date should be a valid date
   expect_error(boe_data("abc", ""))
   expect_error(boe_data("abc", 1L))
@@ -22,12 +24,8 @@ test_that("boe_date() formats dates for the BoE API", {
 })
 
 test_that("boe_date() does not depend on the session locale", {
-  old = Sys.getlocale("LC_TIME")
-  on.exit(Sys.setlocale("LC_TIME", old), add = TRUE)
-  skip_if(
-    !nzchar(suppressWarnings(Sys.setlocale("LC_TIME", "de_DE.UTF-8"))),
-    "no German locale available"
-  )
+  suppressWarnings(withr::local_locale(c(LC_TIME = "de_DE.UTF-8")))
+  skip_if_not(Sys.getlocale("LC_TIME") == "de_DE.UTF-8", "no German locale available")
   expect_identical(boe_date(as.Date("2015-01-01")), "01/Jan/2015")
   expect_identical(Sys.getlocale("LC_TIME"), "de_DE.UTF-8")
 })

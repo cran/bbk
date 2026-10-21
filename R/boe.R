@@ -27,7 +27,7 @@
 #' boe_data(c("IUMABEDR", "IUALBEDR"), "2015-01-01")
 #' }
 boe_data = function(key, start_date, end_date = Sys.Date()) {
-  assert_character(key, min.chars = 1L, min.len = 1L, max.len = 300L)
+  assert_character(key, min.chars = 1L, min.len = 1L, max.len = 300L, any.missing = FALSE)
   start_date = assert_dateish(start_date)
   end_date = assert_dateish(end_date)
 
@@ -67,8 +67,13 @@ parse_boe_data = function(xml) {
       vals = xml2::xml_find_all(x, "./Cube[@TIME and @OBS_VALUE]")
       date = as.Date(xml2::xml_attr(vals, "TIME"))
       value = as.numeric(xml2::xml_attr(vals, "OBS_VALUE"))
-      dt = data.table(date = date, id = id, value = value, description = desc, freq = freq_name)
-      setnames(dt, "id", "key")
+      dt = as.data.table(list(
+        date = date,
+        key = id,
+        value = value,
+        description = desc,
+        freq = freq_name
+      ))
       dt[, (names(attrs)) := attrs]
     }) |>
     rbindlist(fill = TRUE)

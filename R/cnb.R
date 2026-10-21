@@ -10,7 +10,8 @@
 #'   A calendar year, returning rates for all currencies on every working day of that year. Mutually
 #'   exclusive with `date`. Default `NULL`.
 #' @param lang (`character(1)`)\cr
-#'   Language for the country and currency names, either `"EN"` or `"CZ"`. Default `"EN"`.
+#'   Language for the country and currency names, either `"EN"` or `"CZ"`. With `year`, the names
+#'   are taken from the first and last fixings of that year. Default `"EN"`.
 #' @returns A [data.table::data.table()] with the requested exchange rates. The `rate` is the amount
 #'   of Czech koruna per `amount` units of the foreign currency.
 #' @source <https://api.cnb.cz/cnbapi/swagger-ui.html>
@@ -30,12 +31,26 @@ cnb_fx_rates = function(date = NULL, year = NULL, lang = "EN") {
   assert_choice(lang, c("EN", "CZ"))
   assert_exclusive(date, year)
 
-  json = if (is.null(year)) {
-    cnb("exrates/daily", date = date %&&% format(date), lang = lang)
-  } else {
-    cnb("exrates/daily-year", year = year, lang = lang)
+  if (is.null(year)) {
+    json = cnb("exrates/daily", date = date %&&% format(date), lang = lang)
+    return(parse_cnb_fx_rates(json))
   }
-  parse_cnb_fx_rates(json)
+  dt = parse_cnb_fx_rates(cnb("exrates/daily-year", year = year))
+  cnb_fx_add_names(dt, lang)
+}
+
+cnb_fx_add_names = function(dt, lang) {
+  if (nrow(dt) == 0L) {
+    return(dt)
+  }
+  dates = rev(unique(range(dt$date)))
+  lookup = dates |>
+    map(\(x) parse_cnb_fx_rates(cnb("exrates/daily", date = format(x), lang = lang))) |>
+    rbindlist()
+  lookup = unique(lookup[, c("currency_code", "currency", "country")], by = "currency_code")
+  dt = lookup[dt, on = "currency_code"]
+  setcolorder(dt, c("date", "currency_code", "currency", "country", "amount", "rate"))
+  dt[]
 }
 
 #' Fetch Czech National Bank (CNB) PRIBOR rates
@@ -132,13 +147,10 @@ cnb_czeonia = function(date = NULL, year = NULL) {
 #' cnb_fx_other_rates(year = 2024L)
 #' }
 cnb_fx_other_rates = function(year_month = NULL, year = NULL, lang = "EN") {
-  assert_string(year_month, pattern = "^\\d{4}-\\d{2}$", null.ok = TRUE)
+  assert_string(year_month, pattern = "^\\d{4}-(0[1-9]|1[0-2])$", null.ok = TRUE)
   year = assert_count(year, positive = TRUE, null.ok = TRUE, coerce = TRUE)
   assert_choice(lang, c("EN", "CZ"))
-  assert_exclusive(year_month, year)
-  if (is.null(year_month) && is.null(year)) {
-    stop("Exactly one of `year_month` or `year` must be provided.", call. = FALSE)
-  }
+  assert_one_of(year_month, year)
 
   json = if (is.null(year)) {
     cnb("fxrates/daily-month", yearMonth = year_month, lang = lang)
@@ -272,13 +284,13 @@ cnb_data = function(
   snapshot_id = NULL,
   api_key = cnb_arad_key()
 ) {
-  assert_character(indicator_id, min.chars = 1L, null.ok = TRUE)
+  assert_character(indicator_id, min.chars = 1L, min.len = 1L, any.missing = FALSE, null.ok = TRUE)
   assert_string(set_id, min.chars = 1L, null.ok = TRUE)
   assert_string(base_id, min.chars = 1L, null.ok = TRUE)
   assert_string(selection_id, min.chars = 1L, null.ok = TRUE)
   start_period = assert_dateish(start_period, null.ok = TRUE)
   end_period = assert_dateish(end_period, null.ok = TRUE)
-  assert_character(snapshot_id, min.chars = 1L, null.ok = TRUE)
+  assert_character(snapshot_id, min.chars = 1L, min.len = 1L, any.missing = FALSE, null.ok = TRUE)
   assert_string(api_key, min.chars = 1L)
   indicator_id_list = arad_scope(indicator_id, set_id, base_id, selection_id)
 
@@ -406,7 +418,7 @@ cnb_snapshots = function(lang = "en", api_key = cnb_arad_key()) {
 }
 
 arad_metadata = function(resource, indicator_id, set_id, base_id, selection_id, lang, api_key) {
-  assert_character(indicator_id, min.chars = 1L, null.ok = TRUE)
+  assert_character(indicator_id, min.chars = 1L, min.len = 1L, any.missing = FALSE, null.ok = TRUE)
   assert_string(set_id, min.chars = 1L, null.ok = TRUE)
   assert_string(base_id, min.chars = 1L, null.ok = TRUE)
   assert_string(selection_id, min.chars = 1L, null.ok = TRUE)
@@ -426,13 +438,7 @@ arad_metadata = function(resource, indicator_id, set_id, base_id, selection_id, 
 }
 
 arad_scope = function(indicator_id, set_id, base_id, selection_id) {
-  n = sum(is.null(indicator_id), is.null(set_id), is.null(base_id), is.null(selection_id))
-  if (n != 3L) {
-    stop(
-      "Exactly one of `indicator_id`, `set_id`, `base_id`, or `selection_id` must be provided.",
-      call. = FALSE
-    )
-  }
+  assert_one_of(indicator_id, set_id, base_id, selection_id)
   indicator_id %&&% paste(indicator_id, collapse = ",")
 }
 

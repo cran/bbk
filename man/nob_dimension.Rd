@@ -11,7 +11,7 @@ nob_dimension(id)
 }
 \arguments{
 \item{id}{(\code{character(1)})\cr
-The id of the data structure definition to query (e.g., \code{"NB_EXR"}).}
+The id of the data structure definition to query (e.g., \code{"DSD_EXR"}).}
 }
 \value{
 A \code{\link[data.table:data.table]{data.table::data.table()}} with columns:
@@ -51,6 +51,8 @@ Other metadata:
 \code{\link[=cnb_tree]{cnb_tree()}},
 \code{\link[=ecb_dimension]{ecb_dimension()}},
 \code{\link[=ecb_metadata]{ecb_metadata()}},
+\code{\link[=nbb_dimension]{nbb_dimension()}},
+\code{\link[=nbb_metadata]{nbb_metadata()}},
 \code{\link[=nob_metadata]{nob_metadata()}},
 \code{\link[=onb_dimension]{onb_dimension()}},
 \code{\link[=onb_frequency]{onb_frequency()}},

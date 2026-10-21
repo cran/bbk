@@ -19,9 +19,11 @@ test_that("cnb_czeonia input validation works", {
 
 test_that("cnb_fx_other_rates input validation works", {
   expect_error(cnb_fx_other_rates(year_month = "2024"))
+  expect_error(cnb_fx_other_rates(year_month = "2024-13"), "Must comply to pattern")
+  expect_error(cnb_fx_other_rates(year_month = "2024-00"), "Must comply to pattern")
   expect_error(cnb_fx_other_rates(year = -1L))
   expect_error(cnb_fx_other_rates(lang = "DE"))
-  expect_error(cnb_fx_other_rates(year_month = "2024-01", year = 2024L), "mutually exclusive")
+  expect_error(cnb_fx_other_rates(year_month = "2024-01", year = 2024L), "Exactly one")
   expect_error(cnb_fx_other_rates(), "Exactly one")
 })
 
@@ -42,7 +44,7 @@ test_that("parse_cnb_czeonia works", {
 test_that("parse_cnb_czeonia handles a single daily record", {
   json = list(czeoniaDaily = list(rate = 6.5, validFor = "2024-01-02", volumeInCZKmio = 100L))
   actual = parse_cnb_czeonia(json)
-  expect_identical(nrow(actual), 1L)
+  expect_shape(actual, nrow = 1L)
   expect_identical(actual$czeonia, 6.5)
   expect_identical(actual$volume, 100L)
 })
@@ -67,6 +69,42 @@ test_that("parse_cnb_fx_rates handles no rates", {
     identical.to = c("date", "currency_code", "currency", "country", "amount", "rate")
   )
   expect_date(actual$date)
+})
+
+test_that("cnb_fx_rates adds names to yearly rates", {
+  rate = function(date, code, rate, ...) {
+    list(validFor = date, currencyCode = code, amount = 1L, rate = rate, ...)
+  }
+  local_mocked_bindings(cnb = function(resource, date = NULL, lang = NULL, ...) {
+    if (resource == "exrates/daily-year") {
+      return(list(
+        rates = list(
+          rate("2024-01-02", "HRK", 3.1),
+          rate("2024-01-02", "USD", 22.1),
+          rate("2024-12-31", "USD", 24.2)
+        )
+      ))
+    }
+    expect_identical(lang, "CZ")
+    if (date == "2024-01-02") {
+      list(
+        rates = list(
+          rate(date, "HRK", 3.1, currency = "kuna", country = "Chorvatsko"),
+          rate(date, "USD", 22.1, currency = "dolar (old)", country = "USA")
+        )
+      )
+    } else {
+      list(rates = list(rate(date, "USD", 24.2, currency = "dolar", country = "USA")))
+    }
+  })
+  actual = cnb_fx_rates(year = 2024L, lang = "CZ")
+  expect_names(
+    names(actual),
+    identical.to = c("date", "currency_code", "currency", "country", "amount", "rate")
+  )
+  expect_identical(actual$currency, c("kuna", "dolar", "dolar"))
+  expect_identical(actual$country, c("Chorvatsko", "USA", "USA"))
+  expect_identical(actual$rate, c(3.1, 22.1, 24.2))
 })
 
 test_that("parse_cnb_pribor works", {
@@ -100,6 +138,9 @@ test_that("cnb_data input validation works", {
   expect_error(cnb_data("a", set_id = "b", api_key = "x"), "Exactly one")
   expect_error(cnb_data("a", api_key = ""))
   expect_error(cnb_data("a", start_period = "", api_key = "x"))
+  expect_error(cnb_data(NA_character_, api_key = "x"), "Contains missing values")
+  expect_error(cnb_data(character(), api_key = "x"), "Must have length >= 1")
+  expect_error(cnb_data("a", snapshot_id = NA_character_, api_key = "x"), "Contains missing values")
 })
 
 test_that("cnb_indicators input validation works", {
@@ -107,6 +148,7 @@ test_that("cnb_indicators input validation works", {
   expect_error(cnb_indicators(set_id = "a", base_id = "b", api_key = "x"), "Exactly one")
   expect_error(cnb_indicators(set_id = "a", lang = "de", api_key = "x"))
   expect_error(cnb_indicators(set_id = "a", api_key = ""))
+  expect_error(cnb_indicators(NA_character_, api_key = "x"), "Contains missing values")
 })
 
 test_that("cnb_snapshots input validation works", {

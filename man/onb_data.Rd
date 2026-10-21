@@ -4,7 +4,7 @@
 \alias{onb_data}
 \title{Fetch Österreichische Nationalbank (OeNB) data}
 \source{
-\url{https://www.oenb.at/en/Statistics/User-Defined-Tables/webservice.html}
+\url{https://www.oenb.at/en/daten-und-forschung/individuelle-datenabfrage/webservice.html}
 }
 \usage{
 onb_data(
@@ -44,6 +44,10 @@ A \code{\link[data.table:data.table]{data.table::data.table()}} with the request
 }
 \description{
 Retrieve time series data from the OeNB Web Service.
+}
+\details{
+A \code{key} can cover several series, such as one per partner country, which share the same \code{key} and
+differ only in their \code{attr} columns. Group by \code{key} and the \code{attr} columns to separate them.
 }
 \examples{
 \dontshow{if (curl::has_internet()) withAutoprint(\{ # examplesIf}
@@ -94,6 +98,7 @@ Other data:
 \code{\link[=cnb_fx_rates]{cnb_fx_rates()}},
 \code{\link[=cnb_pribor]{cnb_pribor()}},
 \code{\link[=ecb_data]{ecb_data()}},
+\code{\link[=nbb_data]{nbb_data()}},
 \code{\link[=nbp_fx_rates]{nbp_fx_rates()}},
 \code{\link[=nbp_gold]{nbp_gold()}},
 \code{\link[=nob_data]{nob_data()}},

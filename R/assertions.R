@@ -5,13 +5,16 @@ check_dateish = function(x, null.ok = FALSE) {
   if (test_date(x, any.missing = FALSE, len = 1L)) {
     return(TRUE)
   }
-  if (test_string(x, pattern = "^\\d{4}-\\d{2}-\\d{2}$")) {
+  if (
+    test_string(x, pattern = "^\\d{4}-\\d{2}-\\d{2}$") &&
+      !is.na(as.Date(x, format = "%Y-%m-%d"))
+  ) {
     return(TRUE)
   }
   if (null.ok) {
-    "Must be `NULL`, a Date, or a string in 'YYYY-MM-DD' format"
+    "Must be `NULL`, a Date, or a valid date string in 'YYYY-MM-DD' format"
   } else {
-    "Must be a Date or a string in 'YYYY-MM-DD' format"
+    "Must be a Date or a valid date string in 'YYYY-MM-DD' format"
   }
 }
 
@@ -19,7 +22,7 @@ assert_dateish = function(x, null.ok = FALSE, .var.name = vname(x), add = NULL) 
   res = check_dateish(x, null.ok)
   makeAssertion(x, res, .var.name, add)
   if (!is.null(x) && !inherits(x, "Date")) {
-    x = as.Date(x)
+    x = as.Date(x, format = "%Y-%m-%d")
   }
   invisible(x)
 }
@@ -48,7 +51,7 @@ assert_timestampish = function(x, null.ok = FALSE, .var.name = vname(x), add = N
     return(invisible())
   }
   if (inherits(x, c("POSIXt", "Date"))) {
-    x = format(as.POSIXct(x, tz = "UTC"), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+    x = format(as.POSIXct(x), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
   }
   invisible(x)
 }
@@ -72,5 +75,14 @@ assert_exclusive = function(x, y) {
 assert_paired = function(x, y) {
   if (xor(is.null(x), is.null(y))) {
     stop(sprintf("`%s` and `%s` must be supplied together.", vname(x), vname(y)), call. = FALSE)
+  }
+}
+
+assert_one_of = function(...) {
+  if (sum(!map_lgl(list(...), is.null)) != 1L) {
+    nms = sprintf("`%s`", map_chr(as.list(substitute(list(...)))[-1L], deparse))
+    n = length(nms)
+    nms = if (n == 2L) paste(nms, collapse = " or ") else paste0(toString(nms[-n]), ", or ", nms[n])
+    stop(sprintf("Exactly one of %s must be provided.", nms), call. = FALSE)
   }
 }

@@ -17,7 +17,10 @@
 #' @param lang (`character(1)`)\cr
 #'   Language to query. Default `"en"`.
 #' @returns A [data.table::data.table()] with the requested data.
-#' @source <https://www.oenb.at/en/Statistics/User-Defined-Tables/webservice.html>
+#' @details
+#' A `key` can cover several series, such as one per partner country, which share the same `key` and
+#' differ only in their `attr` columns. Group by `key` and the `attr` columns to separate them.
+#' @source <https://www.oenb.at/en/daten-und-forschung/individuelle-datenabfrage/webservice.html>
 #' @family data
 #' @export
 #' @examplesIf curl::has_internet()
@@ -48,7 +51,7 @@ onb_data = function(
   lang = "en"
 ) {
   hier_id = assert_count(hier_id, positive = TRUE, coerce = TRUE)
-  assert_character(key, min.chars = 1L, min.len = 1L)
+  assert_character(key, min.chars = 1L, min.len = 1L, any.missing = FALSE)
   assert_period(start_period)
   assert_period(end_period)
   assert_string(freq, min.chars = 1L, null.ok = TRUE)
@@ -70,24 +73,24 @@ onb_data = function(
 parse_onb_data = function(xml) {
   datasets = xml2::xml_find_all(xml, ".//dataSet")
   if (length(datasets) == 0L) {
-    dt = data.table(
-      date = character(),
-      id = character(),
+    return(as.data.table(list(
+      date = as.Date(character()),
+      key = character(),
       value = numeric(),
       freq = character(),
       title = character()
-    )
-    return(setnames(dt, "id", "key"))
+    )))
   }
 
   dt = datasets |>
     map(function(x) {
       obs = xml2::xml_find_all(x, ".//obs")
+      attrs = xml2::xml_attrs(x)
+      attrs["freq"] = sdmx_freq(unname(attrs["freq"]))
       dt = data.table(
-        date = xml2::xml_attr(obs, "periode"),
+        date = parse_date(xml2::xml_attr(obs, "periode"), attrs[["freq"]]),
         value = as.numeric(xml2::xml_attr(obs, "value"))
       )
-      attrs = xml2::xml_attrs(x)
       dt[, names(attrs) := as.list(attrs)]
     }) |>
     rbindlist(fill = TRUE) |>
@@ -141,7 +144,7 @@ parse_onb_metadata = function(xml) {
 #' }
 onb_frequency = function(hier_id, key, ..., lang = "en") {
   hier_id = assert_count(hier_id, positive = TRUE, coerce = TRUE)
-  assert_string(key, min.chars = 1L, null.ok = TRUE)
+  assert_string(key, min.chars = 1L)
   assert_string(lang, n.chars = 2L)
 
   xml = onb(resource = "datafrequency", hierid = hier_id, pos = key, lang = toupper(lang), ...)
@@ -191,6 +194,7 @@ onb_toc = function(lang = "en") {
 #' }
 onb_hierarchy = function(hier_id, lang = "en") {
   hier_id = assert_count(hier_id, positive = TRUE, coerce = TRUE)
+  assert_string(lang, n.chars = 2L)
   xml = onb(resource = "content", hierid = hier_id, lang = toupper(lang))
   parse_onb_hierarchy(xml)
 }
@@ -268,10 +272,9 @@ onb = function(resource, ...) {
     resp_body_xml()
 }
 
-
 onb_error_body = function(resp) {
   content_type = resp_content_type(resp)
-  if (identical(content_type, "application/xml")) {
-    xml2::xml_text(resp_body_xml(resp))
+  if (grepl("[+/]xml$", content_type)) {
+    trimws(xml2::xml_text(resp_body_xml(resp)))
   }
 }

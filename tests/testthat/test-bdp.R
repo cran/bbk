@@ -2,6 +2,8 @@ test_that("bdp_data input validation works", {
   expect_error(bdp_data("a", "b"))
   expect_error(bdp_data(1L, 123L))
   expect_error(bdp_data(1L, "b", series_ids = "abc"))
+  expect_error(bdp_data(1L, "b", series_ids = c(1L, NA)), "Contains missing values")
+  expect_error(bdp_data(1L, "b", series_ids = integer()), "Must have length >= 1")
   expect_error(bdp_data(1L, "b", start_date = ""))
   expect_error(bdp_data(1L, "b", end_date = 1L))
   expect_error(bdp_data(1L, "b", lang = "FR"))
@@ -16,7 +18,7 @@ test_that("bdp_data passes updated_after as obs_published_since", {
     captured <<- req
     httr2::response(200L, headers = "content-type: application/json", body = charToRaw("{}"))
   })
-  local_mocked_bindings(parse_bdp_data = function(json) data.table())
+  local_mocked_bindings(parse_bdp_data = \(json) data.table())
   bdp_data(54L, "ce3e", updated_after = as.Date("2024-06-01"))
   expect_match(captured$url, "obs_published_since=2024-06-01T00%3A00%3A00Z")
 })
@@ -65,13 +67,15 @@ test_that("bdp_data follows next_page and keeps every series", {
 
   actual = bdp_data(54L, "abc")
   expect_identical(n, 2L)
-  expect_identical(sort(unique(actual$key)), 1:4)
+  expect_set_equal(actual$key, 1:4)
   expect_identical(actual$value, c(10, 11, 20, 21, 30, 31, 40, 41))
 })
 
 test_that("bdp_series input validation works", {
   expect_error(bdp_series("abc"))
   expect_error(bdp_series(NULL))
+  expect_error(bdp_series(c(1L, NA)), "Contains missing values")
+  expect_error(bdp_series(integer()), "Must have length >= 1")
   expect_error(bdp_series(1L, lang = "FR"))
 })
 
@@ -121,12 +125,12 @@ test_that("parse_bdp_data maps sparse values onto the right series and date", {
   json = readRDS(test_path("fixtures", "bdp-data-multi.rds"))
   # the response is a sparse JSON-stat object whose `extension$series` order
   # differs from the order of the value array
-  expect_false(is.null(names(json$value)))
+  expect_names(names(json$value))
   actual = parse_bdp_data(json)
 
   expect_data_table(actual, nrows = 3L * 346L)
   expect_date(actual$date)
-  expect_identical(sort(unique(actual$key)), c(12558817L, 12558819L, 12558825L))
+  expect_set_equal(actual$key, c(12558817L, 12558819L, 12558825L))
   expect_identical(uniqueN(actual, by = c("key", "date")), nrow(actual))
 
   # ground truth taken from one single-series request per series
@@ -134,6 +138,39 @@ test_that("parse_bdp_data maps sparse values onto the right series and date", {
   expect_identical(first$date, rep(as.Date("1997-09-30"), 3L))
   expect_identical(first$key, c(12558817L, 12558819L, 12558825L))
   expect_identical(first$value, c(-68, 62011, 778))
+})
+
+test_that("parse_bdp_data drops sparse cells without an observation", {
+  json = list(
+    id = list("s", "reference_date"),
+    size = list(2L, 3L),
+    role = list(time = list("reference_date")),
+    dimension = list(
+      s = list(category = list(index = list("a", "b"))),
+      reference_date = list(category = list(index = list("2020-01-01", "2020-02-01", "2020-03-01")))
+    ),
+    value = list(`0` = 1, `1` = 2, `2` = 3, `4` = NULL, `5` = 5),
+    status = list(`0` = "F", `1` = "F", `2` = "F", `4` = "M", `5` = "F"),
+    extension = list(
+      series = list(
+        list(
+          id = 1L,
+          label = "s1",
+          dimension_category = list(list(dimension_id = "s", category_id = "a"))
+        ),
+        list(
+          id = 2L,
+          label = "s2",
+          dimension_category = list(list(dimension_id = "s", category_id = "b"))
+        )
+      )
+    )
+  )
+  actual = parse_bdp_data(json)
+  expect_identical(actual$key, c(1L, 1L, 1L, 2L, 2L))
+  expect_identical(actual[key == 2L]$date, as.Date(c("2020-02-01", "2020-03-01")))
+  expect_identical(actual[key == 2L]$value, c(NA, 5))
+  expect_identical(actual[key == 2L]$status, c("M", "F"))
 })
 
 test_that("bdp_cell_values matches sparse keys at or above 1e5 without scientific notation", {

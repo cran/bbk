@@ -30,10 +30,8 @@
 #' }
 boc_data = function(group_name = NULL, series_name = NULL, start_date = NULL, end_date = NULL) {
   assert_string(group_name, min.chars = 1L, null.ok = TRUE)
-  assert_character(series_name, min.chars = 1L, min.len = 1L, null.ok = TRUE)
-  if (!xor(is.null(group_name), is.null(series_name))) {
-    stop("Exactly one of `group_name` or `series_name` must be provided.", call. = FALSE)
-  }
+  assert_character(series_name, min.chars = 1L, min.len = 1L, any.missing = FALSE, null.ok = TRUE)
+  assert_one_of(group_name, series_name)
   start_date = assert_dateish(start_date, null.ok = TRUE)
   end_date = assert_dateish(end_date, null.ok = TRUE)
   if (!is.null(group_name)) {
@@ -59,9 +57,7 @@ boc_data = function(group_name = NULL, series_name = NULL, start_date = NULL, en
 boc_metadata = function(group_name = NULL, series_name = NULL) {
   assert_string(group_name, min.chars = 1L, null.ok = TRUE)
   assert_string(series_name, min.chars = 1L, null.ok = TRUE)
-  if (!xor(is.null(group_name), is.null(series_name))) {
-    stop("Exactly one of `group_name` or `series_name` must be provided.", call. = FALSE)
-  }
+  assert_one_of(group_name, series_name)
   if (!is.null(group_name)) boc_details_group(group_name) else boc_details_series(series_name)
 }
 
@@ -94,14 +90,13 @@ boc_catalog = function(type = "groups") {
 
 boc_details_series = function(name) {
   json = boc("series", name)
-  dt = setDT(json$seriesDetails)
-  dt
+  setDT(boc_scalars(json$seriesDetails))
 }
 
 boc_details_group = function(name) {
   json = boc("groups", name)
-  grp = json$groupDetails
-  meta = setDT(grp[lengths(grp) == 1L])
+  grp = json$groupDetail
+  meta = setDT(boc_scalars(grp))
   setnames(meta, \(x) paste("group", x, sep = "_"))
   series = rbindlist(grp$groupSeries)
   series[, "name" := names(grp$groupSeries)]
@@ -139,7 +134,7 @@ boc_series_obs = function(name, start_date, end_date) {
   name = paste(name, collapse = ",")
   json = boc("observations", name, start_date = start_date, end_date = end_date)
 
-  meta = rbindlist(map(json$seriesDetail, \(x) setDT(x[lengths(x) == 1])))
+  meta = rbindlist(map(json$seriesDetail, \(x) setDT(boc_scalars(x))))
   meta[, "name" := names(json$seriesDetail)]
 
   obs = boc_obs(json$observations)
@@ -151,9 +146,9 @@ boc_series_obs = function(name, start_date, end_date) {
 
 boc_group_obs = function(name = "FX_RATES_DAILY", start_date = NULL, end_date = NULL) {
   json = boc("observations/group", name, start_date = start_date, end_date = end_date)
-  grp = setDT(map(json$groupDetail, \(x) x %||% NA_character_))
+  grp = setDT(boc_scalars(map(json$groupDetail, \(x) x %||% NA_character_)))
   setnames(grp, \(x) paste("group", x, sep = "_"))
-  meta = rbindlist(map(json$seriesDetail, \(x) setDT(x[lengths(x) == 1])))
+  meta = rbindlist(map(json$seriesDetail, \(x) setDT(boc_scalars(x))))
   meta[, "name" := names(json$seriesDetail)]
   setnames(meta, \(x) paste("series", x, sep = "_"))
 
@@ -165,6 +160,10 @@ boc_group_obs = function(name = "FX_RATES_DAILY", start_date = NULL, end_date = 
   obs = meta[obs, on = "series_name"]
   obs[, names(grp) := grp]
   obs[]
+}
+
+boc_scalars = function(x) {
+  x[lengths(x) == 1L & !map_lgl(x, is.list)]
 }
 
 boc = function(resource, name, ...) {

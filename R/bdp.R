@@ -52,7 +52,7 @@ bdp_data = function(
 ) {
   domain_id = assert_count(domain_id, positive = TRUE, coerce = TRUE)
   assert_string(dataset_id, min.chars = 1L)
-  assert_integerish(series_ids, lower = 1L, null.ok = TRUE)
+  assert_integerish(series_ids, lower = 1L, min.len = 1L, any.missing = FALSE, null.ok = TRUE)
   start_date = assert_dateish(start_date, null.ok = TRUE)
   end_date = assert_dateish(end_date, null.ok = TRUE)
   last_n = assert_count(last_n, positive = TRUE, null.ok = TRUE, coerce = TRUE)
@@ -71,7 +71,7 @@ bdp_data = function(
     obs_last_n = last_n,
     obs_published_since = updated_after
   ) |>
-    req_perform_iterative(next_req = bdp_next_req, max_reqs = Inf) |>
+    req_perform_iterative(next_req = bdp_next_req, max_reqs = Inf, progress = bbk_progress()) |>
     resps_data(\(resp) list(resp_body_json(resp)))
   rbindlist(map(jsons, parse_bdp_data), fill = TRUE)[]
 }
@@ -95,31 +95,32 @@ parse_bdp_data = function(json) {
   cells = rep(offsets, each = n_dates) +
     rep((seq_len(n_dates) - 1L) * time_stride, times = n_series)
 
-  dt = data.table(
+  dt = as.data.table(list(
     date = as.Date(rep(dates, times = n_series)),
-    id = rep(map_int(series, "id"), each = n_dates),
+    key = rep(map_int(series, "id"), each = n_dates),
     value = bdp_cell_values(json$value, cells, "numeric"),
     title = rep(map_chr(series, "label"), each = n_dates),
     freq = bdp_freq(dates)
-  )
-  setnames(dt, "id", "key")
+  ))
   if (!is.null(json$status)) {
     dt[, "status" := bdp_cell_values(json$status, cells, "character")]
+  }
+  # sparse responses omit the cells of series without an observation on a date
+  if (!is.null(names(json$value))) {
+    dt = dt[cells %in% as.numeric(c(names(json$value), names(json$status)))]
   }
   setcolorder(dt, col_order, skip_absent = TRUE)
   dt[]
 }
 
 bdp_empty_data = function() {
-  dt = data.table(
+  as.data.table(list(
     date = as.Date(character()),
-    id = integer(),
+    key = integer(),
     value = numeric(),
     freq = character(),
     title = character()
-  )
-  setnames(dt, "id", "key")
-  dt[]
+  ))
 }
 
 # the category index is either an array of ids or an object mapping id to position
@@ -211,7 +212,7 @@ bdp_freq = function(dates) {
 #' bdp_series(12518356L)
 #' }
 bdp_series = function(series_ids, lang = "en") {
-  assert_integerish(series_ids, lower = 1L, min.len = 1L)
+  assert_integerish(series_ids, lower = 1L, min.len = 1L, any.missing = FALSE)
   assert_choice(lang, c("en", "pt"))
 
   json = bdp("series", lang = lang, series_ids = series_ids)
@@ -229,7 +230,7 @@ parse_bdp_series = function(json) {
     obs_updated_at = map_chr(json, "obs_updated_at")
   )
   obs_updated_at = NULL
-  dt[, obs_updated_at := as.POSIXct(obs_updated_at, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")]
+  dt[, obs_updated_at := parse_timestamp(obs_updated_at)]
   dt[]
 }
 
@@ -252,7 +253,7 @@ bdp_dataset = function(domain_id, lang = "en") {
 
   req = bdp_request("domains", domain_id, "datasets", lang = lang)
   items = req |>
-    req_perform_iterative(next_req = bdp_next_req, max_reqs = Inf) |>
+    req_perform_iterative(next_req = bdp_next_req, max_reqs = Inf, progress = bbk_progress()) |>
     resps_data(\(resp) resp_body_json(resp)$link$item)
   parse_bdp_dataset(items)
 }
@@ -270,11 +271,7 @@ parse_bdp_dataset = function(items) {
     id = map_chr(items, \(x) x$extension$id),
     label = map_chr(items, "label"),
     num_series = map_int(items, \(x) x$extension$num_series),
-    obs_updated_at = as.POSIXct(
-      map_chr(items, \(x) x$extension$obs_updated_at),
-      format = "%Y-%m-%dT%H:%M:%SZ",
-      tz = "UTC"
-    )
+    obs_updated_at = parse_timestamp(map_chr(items, \(x) x$extension$obs_updated_at))
   )
 }
 
@@ -302,7 +299,7 @@ bdp_dimension = function(domain_id, dimension_id = NULL, lang = "en") {
   if (is.null(dimension_id)) {
     req = bdp_request("domains", domain_id, "dimensions", lang = lang)
     items = req |>
-      req_perform_iterative(next_req = bdp_next_req, max_reqs = Inf) |>
+      req_perform_iterative(next_req = bdp_next_req, max_reqs = Inf, progress = bbk_progress()) |>
       resps_data(\(resp) resp_body_json(resp)$link$item)
     parse_bdp_dimension(items)
   } else {

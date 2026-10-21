@@ -8,6 +8,8 @@ test_that("bis_data input validation works", {
   expect_error(bis_data("WS_CBPOL", 1L))
   expect_error(bis_data("WS_CBPOL", TRUE))
   expect_error(bis_data("WS_CBPOL", NA))
+  expect_error(bis_data("WS_CBPOL", NA_character_), "Contains missing values")
+  expect_error(bis_data("WS_CBPOL", character()), "Must have length >= 1")
   # start_period
   expect_error(bis_data("WS_CBPOL", start_period = TRUE))
   expect_error(bis_data("WS_CBPOL", start_period = c("a", "b")))
@@ -36,7 +38,7 @@ test_that("bis_data passes updated_after as updatedAfter", {
     captured <<- req
     httr2::response(200L, headers = "content-type: application/xml", body = charToRaw("<x/>"))
   })
-  local_mocked_bindings(parse_bis_data = function(xml) data.table())
+  local_mocked_bindings(parse_bis_data = \(xml) data.table())
   bis_data("WS_CBPOL", "M.CH", updated_after = as.Date("2024-06-01"))
   expect_match(captured$url, "updatedAfter=2024-06-01T00%3A00%3A00Z")
 })
@@ -47,8 +49,8 @@ test_that("parse_bis_data works", {
   expect_data_table(actual, min.rows = 1L)
   expect_date(actual$date)
   expect_numeric(actual$value)
-  expect_true(all(c("date", "key", "value", "freq") %in% names(actual)))
-  expect_identical(unique(actual$freq), "monthly")
+  expect_names(names(actual), must.include = c("date", "key", "value", "freq"))
+  expect_set_equal(actual$freq, "monthly")
 })
 
 test_that("parse_bis_data drops observations without a value and keeps alignment", {
@@ -114,7 +116,7 @@ test_that("parse_bis_data ignores observation level attributes", {
   )
   actual = parse_bis_data(body)
   expect_identical(actual$value, c(1, 2))
-  expect_false("obs_status" %in% names(actual))
+  expect_names(names(actual), disjunct.from = "obs_status")
 })
 
 test_that("parse_bis_data falls back to TITLE_TS", {
@@ -159,7 +161,7 @@ test_that("bis_data returns rows from the live endpoint", {
 
   x = bis_data("WS_CBPOL", "M.CH", last_n = 5L)
   expect_data_table(x, min.rows = 1L)
-  expect_true(all(c("date", "key", "value", "freq") %in% names(x)))
+  expect_names(names(x), must.include = c("date", "key", "value", "freq"))
 })
 
 test_that("sdmx_metadata works for bis", {
@@ -167,6 +169,6 @@ test_that("sdmx_metadata works for bis", {
   entries = xml2::xml_find_all(body, "//str:Dataflow")
   actual = sdmx_metadata(entries)
   expect_data_table(actual, min.rows = 1L)
-  expect_true(all(c("id", "name") %in% names(actual)))
-  expect_true("WS_CBPOL" %in% actual$id)
+  expect_names(names(actual), must.include = c("id", "name"))
+  expect_choice("WS_CBPOL", actual$id)
 })
