@@ -7,15 +7,19 @@
 \url{https://developer.api.riksbank.se/}
 }
 \usage{
-srb_calendar(start_date, end_date = NULL)
+srb_calendar(start_date, end_date = NULL, api_key = srb_key())
 }
 \arguments{
 \item{start_date}{(\code{Date(1)} | \code{character(1)})\cr
 Start date of the range (e.g., \code{"2024-01-01"}).}
 
-\item{end_date}{(\code{NULL} | \code{Date(1)} | \code{character(1)})\cr
-End date of the range. If \code{NULL}, data up to the latest available date is returned.
-Default \code{NULL}.}
+\item{end_date}{(\code{Date(1)} | \code{character(1)} | \code{NULL})\cr
+End date of the range. If \code{NULL}, data up to the latest available date is returned. Default \code{NULL}.}
+
+\item{api_key}{(\code{character(1)} | \code{NULL})\cr
+An optional key for the Riksbank API portal. Without a key, the SWEA and SWESTR APIs allow 5 calls per minute and
+1,000 per day per IP address, and a free key from \url{https://developer.api.riksbank.se/} raises this to 200 calls per
+minute and 30,000 per week. Defaults to the \code{RIKSBANK_KEY} environment variable, or \code{NULL} if it isn't set.}
 }
 \value{
 A \code{\link[data.table:data.table]{data.table::data.table()}} with the calendar day information.
@@ -36,6 +40,8 @@ Other metadata:
 \code{\link[=bbk_dimension]{bbk_dimension()}},
 \code{\link[=bbk_metadata]{bbk_metadata()}},
 \code{\link[=bcb_currencies]{bcb_currencies()}},
+\code{\link[=bcra_currencies]{bcra_currencies()}},
+\code{\link[=bcra_series]{bcra_series()}},
 \code{\link[=bdf_dimension]{bdf_dimension()}},
 \code{\link[=bdp_dataset]{bdp_dataset()}},
 \code{\link[=bdp_dimension]{bdp_dimension()}},
@@ -61,6 +67,7 @@ Other metadata:
 \code{\link[=onb_hierarchy]{onb_hierarchy()}},
 \code{\link[=onb_metadata]{onb_metadata()}},
 \code{\link[=onb_toc]{onb_toc()}},
+\code{\link[=sarb_releases]{sarb_releases()}},
 \code{\link[=snb_dimension]{snb_dimension()}},
 \code{\link[=snb_metadata]{snb_metadata()}},
 \code{\link[=snb_toc]{snb_toc()}},

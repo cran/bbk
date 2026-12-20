@@ -1,4 +1,6 @@
-sdmx_request = function(base_url, resource, error_body, ..., accept = NULL) {
+sdmx_generic_data = "application/vnd.sdmx.genericdata+xml;version=2.1"
+
+sdmx_request = function(base_url, resource, ..., accept = NULL, error_body = sdmx_error_body) {
   base_request(base_url) |>
     req_headers(accept = accept) |>
     req_url_path_append(resource) |>
@@ -8,23 +10,21 @@ sdmx_request = function(base_url, resource, error_body, ..., accept = NULL) {
     resp_body_xml()
 }
 
-sdmx_error_body = function(resp, docs = NULL) {
+sdmx_error_body = function(resp) {
   tryCatch(
     {
-      type = resp_content_type(resp)
-      msg = if (grepl("[+/]xml$", type)) {
+      if (resp_is_xml(resp)) {
         xml = resp_body_xml(resp, check_type = FALSE)
         trimws(xml2::xml_text(xml2::xml_find_all(xml, "//*[local-name() = 'Text']")))
-      } else if (grepl("[+/]json$", type)) {
+      } else if (resp_is_json(resp)) {
         json = resp_body_json(resp, check_type = FALSE)
         msg = json$detail %||% json$title %||% json$message
         trimws(sub("[[:space:]:]*<\\?xml.*$", "", msg))
-      } else if (identical(type, "text/plain")) {
+      } else if (identical(resp_content_type(resp), "text/plain")) {
         resp_body_string(resp, "UTF-8")
       }
-      c(msg, docs)
     },
-    error = \(e) docs
+    error = \(e) NULL
   )
 }
 
@@ -81,66 +81,50 @@ sdmx_dimension = function(xml, ns_prefix = "str") {
   data.table(
     id = xml2::xml_attr(dims, "id"),
     position = as.integer(xml2::xml_attr(dims, "position")),
-    codelist = map_chr(dims, \(x) x |> xml2::xml_find_first(codelist_xpath) |> xml2::xml_attr("id"))
+    codelist = dims |> xml2::xml_find_first(codelist_xpath) |> xml2::xml_attr("id")
   )
 }
 
 sdmx_metadata = function(entries, lang = "en", ns_prefix = "com") {
   xpath = sprintf("./%s:Name[@xml:lang='%s']", ns_prefix, lang)
-  rbindlist(map(entries, function(node) {
-    data.table(
-      id = xml2::xml_attr(node, "id"),
-      name = node |> xml2::xml_find_first(xpath) |> xml2::xml_text()
-    )
-  }))
+  data.table(
+    id = xml2::xml_attr(entries, "id"),
+    name = entries |> xml2::xml_find_first(xpath) |> xml2::xml_text()
+  )
 }
 
 parse_sdmx_data = function(xml) {
-  series = xml2::xml_find_all(xml, ".//generic:Series")
-  res = map(series, function(x) {
-    series_key = x |>
-      xml2::xml_find_first("./generic:SeriesKey") |>
-      xml2::xml_children()
-    nms = series_key |>
-      xml2::xml_attr("id") |>
-      tolower()
-    series_key = series_key |>
-      xml2::xml_attr("value") |>
-      setNames(nms) |>
-      as.list()
+  ns = xml2::xml_ns(xml)
+  series = xml2::xml_find_all(xml, ".//generic:Series", ns)
+  dt = map_dtr(
+    series,
+    function(x) {
+      series_key = sdmx_values(x, "SeriesKey", ns)
+      data = c(series_key, sdmx_values(x, "Attributes", ns))
+      data = data[names(data) %nin% c("collection", "calculated", "decimals", "unit_mult")]
+      data$key = paste(series_key, collapse = ".")
+      data$freq = sdmx_freq(data$freq)
+      data[c("date", "value")] = sdmx_obs(x, data$freq, ns)
 
-    attrs = x |>
-      xml2::xml_find_first("./generic:Attributes") |>
-      xml2::xml_children()
-    nms = attrs |>
-      xml2::xml_attr("id") |>
-      tolower()
-    attrs = attrs |>
-      xml2::xml_attr("value") |>
-      setNames(nms) |>
-      as.list()
+      # some services return the last n observations newest first
+      setorderv(as.data.table(data), "date")
+    },
+    .fill = TRUE
+  )
+  setcolorder(dt, col_order, skip_absent = TRUE)
+  dt[]
+}
 
-    data = c(series_key, attrs)
-    data = data[names(data) %nin% c("collection", "calculated", "decimals", "unit_mult")]
-    data$key = paste(series_key, collapse = ".")
-    data$freq = sdmx_freq(data$freq)
+sdmx_values = function(x, name, ns) {
+  nodes = xml2::xml_children(xml2::xml_find_first(x, paste0("./generic:", name), ns))
+  setNames(as.list(xml2::xml_attr(nodes, "value")), tolower(xml2::xml_attr(nodes, "id")))
+}
 
-    entries = xml2::xml_find_all(x, "./generic:Obs[generic:ObsValue]")
-    data$date = entries |>
-      xml2::xml_find_all(".//generic:ObsDimension") |>
-      xml2::xml_attr("value") |>
-      parse_date(data$freq)
-
-    data$value = entries |>
-      xml2::xml_find_all(".//generic:ObsValue") |>
-      xml2::xml_attr("value") |>
-      as.numeric()
-
-    # some services return the last n observations newest first
-    setorderv(as.data.table(data), "date")
-  })
-  res = res |>
-    rbindlist(fill = TRUE) |>
-    setcolorder(col_order, skip_absent = TRUE)
-  res[]
+sdmx_obs = function(x, freq, ns) {
+  date = xml2::xml_find_all(x, "./generic:Obs[generic:ObsValue]/generic:ObsDimension", ns)
+  value = xml2::xml_find_all(x, "./generic:Obs/generic:ObsValue", ns)
+  list(
+    date = parse_date(xml2::xml_attr(date, "value"), freq),
+    value = as.numeric(xml2::xml_attr(value, "value"))
+  )
 }

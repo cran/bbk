@@ -21,7 +21,7 @@ test_that("boj_data input validation works", {
 
 test_that("parse_boj_data works", {
   json = jsonlite::fromJSON(test_path("fixtures", "boj-data.json"), simplifyVector = FALSE)
-  actual = parse_boj_data(json)
+  actual = parse_boj_data(json$RESULTSET)
   expect_data_table(actual, min.rows = 1L)
   expect_date(actual$date)
   expect_numeric(actual$value)
@@ -31,8 +31,7 @@ test_that("parse_boj_data works", {
 })
 
 test_that("parse_boj_data handles empty response", {
-  json = list(RESULTSET = list())
-  actual = parse_boj_data(json)
+  actual = parse_boj_data(list())
   expect_data_table(actual, nrows = 0L)
   expect_names(names(actual), must.include = c("date", "key", "value"))
 })
@@ -47,7 +46,7 @@ test_that("boj_data follows NEXTPOSITION across pages", {
       NAME_OF_TIME_SERIES = code,
       UNIT = "x",
       FREQUENCY = "DAILY",
-      VALUES = list(SURVEY_DATES = list("20240101"), VALUES = list("1"))
+      VALUES = list(SURVEY_DATES = list("20240101"), VALUES = list(1))
     )
   }
   httr2::local_mocked_responses(list(
@@ -70,7 +69,7 @@ test_that("boj_metadata input validation works", {
 
 test_that("parse_boj_metadata works", {
   json = jsonlite::fromJSON(test_path("fixtures", "boj-metadata.json"), simplifyVector = FALSE)
-  actual = parse_boj_metadata(json)
+  actual = parse_boj_metadata(json$RESULTSET)
   expect_data_table(actual, min.rows = 1L)
   expect_names(names(actual), must.include = c("code", "name", "unit", "frequency", "category"))
   expect_choice("FXERD01", actual$code)
@@ -78,8 +77,7 @@ test_that("parse_boj_metadata works", {
 })
 
 test_that("parse_boj_metadata handles empty response", {
-  json = list(RESULTSET = list())
-  actual = parse_boj_metadata(json)
+  actual = parse_boj_metadata(list())
   expect_data_table(actual, nrows = 0L)
 })
 
@@ -94,6 +92,7 @@ test_that("parse_boj_date handles different frequencies", {
   expect_identical(parse_boj_date(202502, "semiannual(sep)"), as.Date("2025-10-01"))
   expect_identical(parse_boj_date(2025, "annual"), as.Date("2025-01-01"))
   expect_identical(parse_boj_date(2025, "annual(mar)"), as.Date("2025-04-01"))
+  expect_identical(parse_boj_date(character(), "quarterly"), as.Date(character()))
 })
 
 test_that("boj_freq maps correctly", {

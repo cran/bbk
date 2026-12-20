@@ -1,3 +1,26 @@
+# bbk 0.15.0
+
+* bbk now requires xml2 1.2.0 or later. Earlier versions fail on the node sets that the OeNB and SDMX parsers pass to `xml_length()` and `xml_find_first()`.
+* `banxico_data()`, `banxico_metadata()`, `bdf_data()`, `bdf_dataset()`, `bdf_codelist()`, and `bdf_dimension()` now mark the API key header as redacted, so it is no longer shown when the request is printed, for example by `httr2::last_request()`.
+* `bbk_data()`, `bis_data()`, `boe_data()`, `boi_data()`, `ecb_data()`, `nbb_data()`, `nob_data()`, and `onb_data()` parse responses with many series about ten times faster.
+* `bbk_data()`, `bdp_data()`, and the other functions that show the message of a JSON error now also find it when the API answers with a JSON media type such as `application/problem+json`, instead of showing only the HTTP status.
+* `bcb_data()` and the other BCB functions no longer include the HTML page that the BCB serves during outages in their error message, which now shows only the HTTP status.
+* `bcb_data()`, `nbp_fx_rates()`, `srb_data()`, and the other BCB, NBP, and SRb functions now show the HTTP status when the API answers with an error that has no body, instead of failing to parse the error body.
+* `bcb_data()`, `srb_data()`, and the other BCB and SRb functions now show only the message of a JSON error, such as a start date after the end date or the SRb rate limit, instead of the raw JSON.
+* `bcb_top5()` no longer fails for periods before March 2010, where some forecasts have no mean or median. These are now `NA`.
+* `bcra_data()`, `bcra_series()`, `bcra_fx_rates()`, and `bcra_currencies()` now support Banco Central de la República Argentina (BCRA) data.
+* `bde_data()` with `lang = "es"` no longer fails when bbk is installed in a C locale, as is common in containers. The Spanish metadata names with accented letters were not translated there.
+* `cnb_fx_averages()`, `cnb_fx_forwards()`, `cnb_omo()`, and `cnb_skd()` return the average exchange rates, forward points, open market operations, and short-term bond prices from the CNB API.
+* `cnb_fx_rates()` and the other CNB API functions now show the HTTP status when the CNB answers with an error that isn't JSON, such as a gateway error page, instead of failing to parse the error body.
+* `nyfed_rates()`, `nyfed_repo()`, and `nyfed_soma()` now support Federal Reserve Bank of New York (NY Fed) data: its reference rates such as SOFR and EFFR, repo and reverse repo operations, and System Open Market Account holdings.
+* `sarb_data()`, `sarb_indicators()`, and `sarb_rates()` now support South African Reserve Bank (SARB) data (#61).
+* `sarb_indicators()` gains `type = "rate_changes"` for the latest change in the policy rate and the prime lending rate.
+* `sarb_releases()` and `sarb_release_data()` return the data sets of the SARB monthly release of selected data and their latest values.
+* `srb_data()` without `end_date` now sends one request instead of two, which halves its use of the Riksbank rate limit.
+* `srb_data()`, `srb_calendar()`, `srb_cross_rates()`, `srb_series()`, and `srb_swestr()` gain an `api_key` argument, which defaults to the `RIKSBANK_KEY` environment variable. A free key from the Riksbank API portal raises the rate limit of the SWEA and SWESTR APIs from 5 to 200 calls per minute. Without a key, the functions work as before.
+* `srb_forecasts()` returns the forecasts and outcomes of each Riksbank policy round from the Sveriges Riksbank monetary policy data API, and `srb_series()` gains `type = "forecasts"` to list their series.
+* `srb_swestr()` returns the Swedish krona Short Term Rate (SWESTR), its compounded averages, and its index from the Sveriges Riksbank SWESTR API.
+
 # bbk 0.14.0
 
 * Date arguments such as `start_date` and `end_date` now reject impossible dates like `"2024-02-30"` with an informative error that names the argument, instead of failing inside `as.Date()`.

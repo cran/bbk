@@ -4,9 +4,9 @@
 #'
 #' @param key (`character(1)`)\cr
 #'   The series key to query.
-#' @param start_date (`NULL` | `character(1)` | `Date(1)`)\cr
+#' @param start_date (`character(1)` | `Date(1)` | `NULL`)\cr
 #'   Start date of the data.
-#' @param end_date (`NULL` | `character(1)` | `Date(1)`)\cr
+#' @param end_date (`character(1)` | `Date(1)` | `NULL`)\cr
 #'   End date of the data.
 #' @param lang (`character(1)`)\cr
 #'   Language to query, either `"en"` or `"de"`. Default `"en"`.
@@ -31,33 +31,6 @@ snb_data = function(key, start_date = NULL, end_date = NULL, lang = "en") {
   parse_snb_data(json)
 }
 
-parse_snb_data = function(json) {
-  dt = rbindlist(map(json$timeseries, function(x) {
-    meta = as.data.table(x$metadata)
-    header = x$header
-    cols = map_chr(header, "dim")
-    cols = gsub("[[:space:][:punct:]]", "_", tolower(cols))
-    item = setNames(map(header, "dimItem"), cols)
-    ref = setDT(item)
-    vals = x$values
-    vals = data.table(
-      date = map_chr(vals, "date"),
-      value = map_dbl(vals, "value")
-    )
-    vals[, names(meta) := meta]
-    vals[, names(ref) := ref]
-  }))
-
-  duration = scale = NULL
-  dt[!nzchar(scale), scale := NA_character_]
-  setnames(dt, "frequency", "duration")
-  dt[, duration := substring(duration, 1L, 3L)]
-  freq = sdmx_freq(dt[1L, duration])
-  dt[, let(date = parse_date(date, freq), freq = freq)]
-  setcolorder(dt, col_order, skip_absent = TRUE)
-  dt[]
-}
-
 #' Fetch Swiss National Bank (SNB) dimensions
 #'
 #' Retrieve the dimension structure for a given cube from the SNB data portal.
@@ -79,28 +52,9 @@ snb_dimension = function(key, lang = "en") {
   parse_snb_dimension(json)
 }
 
-parse_snb_dimension = function(json) {
-  flatten_items = function(items) {
-    items |>
-      map(\(x) if (is.null(x$dimensionItems)) list(x) else flatten_items(x$dimensionItems)) |>
-      unlist(recursive = FALSE)
-  }
-
-  rbindlist(map(json$dimensions, function(x) {
-    items = flatten_items(x$dimensionItems)
-    data.table(
-      dim_id = x$id,
-      dim_name = x$name,
-      item_id = map_chr(items, "id"),
-      item_name = map_chr(items, "name")
-    )
-  }))
-}
-
 #' Fetch Swiss National Bank (SNB) cube metadata
 #'
-#' Retrieve cube-level metadata (title, frequency, source, publication date) from the SNB data
-#' portal.
+#' Retrieve cube-level metadata (title, frequency, source, publication date) from the SNB data portal.
 #'
 #' @inheritParams snb_data
 #' @returns A single-row [data.table::data.table()] with columns:
@@ -133,23 +87,10 @@ snb_metadata = function(key, lang = "en") {
   parse_snb_metadata(json, key)
 }
 
-parse_snb_metadata = function(json, key) {
-  as.data.table(list(
-    key = key,
-    title = json$title %||% NA_character_,
-    sub_title = json$subTitle %||% NA_character_,
-    publishing_title = json$publishingTitle %||% NA_character_,
-    public_since_date = as.Date(json$publicSinceDate %||% NA_character_),
-    frequency = json$frequencySpecification %||% NA_character_,
-    source = json$source %||% NA_character_,
-    has_multiple_sources = json$hasMultipleSources %||% NA
-  ))
-}
-
 #' Fetch Swiss National Bank (SNB) table of contents
 #'
-#' Retrieve the publication topic tree from the SNB data portal, listing the cubes and charts
-#' available under each topic.
+#' Retrieve the publication topic tree from the SNB data portal, listing the cubes and charts available under each
+#' topic.
 #'
 #' @param lang (`character(1)`)\cr
 #'   Language to query, either `"en"` or `"de"`. Default `"en"`.
@@ -179,6 +120,63 @@ snb_toc = function(lang = "en") {
   parse_snb_toc(json)
 }
 
+parse_snb_data = function(json) {
+  dt = map_dtr(json$timeseries, function(x) {
+    meta = as.data.table(x$metadata)
+    header = x$header
+    cols = map_chr(header, "dim")
+    cols = gsub("[[:space:][:punct:]]", "_", tolower(cols))
+    item = setNames(map(header, "dimItem"), cols)
+    vals = x$values
+    vals = data.table(
+      date = map_chr(vals, "date"),
+      value = map_dbl(vals, "value")
+    )
+    vals[, names(meta) := meta]
+    vals[, names(item) := item]
+  })
+
+  duration = scale = NULL
+  dt[!nzchar(scale), let(scale = NA_character_)]
+  setnames(dt, "frequency", "duration")
+  dt[, let(duration = substring(duration, 1L, 3L))]
+  freq = sdmx_freq(dt[1L, duration])
+  dt[, let(date = parse_date(date, freq), freq = freq)]
+  setcolorder(dt, col_order, skip_absent = TRUE)
+  dt[]
+}
+
+parse_snb_dimension = function(json) {
+  flatten_items = function(items) {
+    items |>
+      map(\(x) if (is.null(x$dimensionItems)) list(x) else flatten_items(x$dimensionItems)) |>
+      unlist(recursive = FALSE)
+  }
+
+  map_dtr(json$dimensions, function(x) {
+    items = flatten_items(x$dimensionItems)
+    data.table(
+      dim_id = x$id,
+      dim_name = x$name,
+      item_id = map_chr(items, "id"),
+      item_name = map_chr(items, "name")
+    )
+  })
+}
+
+parse_snb_metadata = function(json, key) {
+  as.data.table(list(
+    key = key,
+    title = json$title %||% NA_character_,
+    sub_title = json$subTitle %||% NA_character_,
+    publishing_title = json$publishingTitle %||% NA_character_,
+    public_since_date = as.Date(json$publicSinceDate %||% NA_character_),
+    frequency = json$frequencySpecification %||% NA_character_,
+    source = json$source %||% NA_character_,
+    has_multiple_sources = json$hasMultipleSources %||% NA
+  ))
+}
+
 parse_snb_toc = function(json) {
   topics = json$publicationTopics
   if (length(topics) == 0L) {
@@ -191,7 +189,7 @@ parse_snb_toc = function(json) {
       doc_id = character()
     ))
   }
-  rbindlist(map(topics, function(top) {
+  map_dtr(topics, function(top) {
     subs = top$subTopics
     if (length(subs) == 0L) {
       return(data.table(
@@ -206,12 +204,16 @@ parse_snb_toc = function(json) {
     data.table(
       topic_id = top$topicId,
       topic = top$title,
-      sub_topic = map_chr(subs, \(s) s$title %||% NA_character_),
-      cube_id = map_chr(subs, \(s) s$cubeId %||% NA_character_),
-      chart_id = map_chr(subs, \(s) s$chartId %||% NA_character_),
-      doc_id = map_chr(subs, \(s) s$docId %||% NA_character_)
+      sub_topic = pluck_chr(subs, "title"),
+      cube_id = pluck_chr(subs, "cubeId"),
+      chart_id = pluck_chr(subs, "chartId"),
+      doc_id = pluck_chr(subs, "docId")
     )
-  }))
+  })
+}
+
+snb = function(id, ..., resource = "data/json", lang = "en") {
+  snb_json(c("api/cube", id, resource, lang), ...)
 }
 
 snb_json = function(path, ...) {
@@ -220,11 +222,7 @@ snb_json = function(path, ...) {
     req_url_query(...) |>
     req_error(body = snb_error_body) |>
     req_perform() |>
-    resp_body_json(check_type = FALSE)
-}
-
-snb = function(id, ..., resource = "data/json", lang = "en") {
-  snb_json(sprintf("/api/cube/%s/%s/%s", id, resource, lang), ...)
+    resp_body_json()
 }
 
 snb_page_view_time = function() {
@@ -237,9 +235,6 @@ snb_error_body = function(resp) {
   if (!resp_has_body(resp)) {
     return(docs)
   }
-  msg = tryCatch(
-    jsonlite::parse_json(resp_body_string(resp, "UTF-8"))$message,
-    error = \(e) NULL
-  )
+  msg = tryCatch(resp_body_json(resp, check_type = FALSE)$message, error = \(e) NULL)
   c(msg, docs)
 }

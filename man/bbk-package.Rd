@@ -6,17 +6,16 @@
 \alias{bbk-package}
 \title{bbk: Client for Central Bank APIs}
 \description{
-A client for retrieving data and metadata from central bank APIs including 'Banco Central do Brasil' (BCB), 'Banco de España' (BdE), 'Banco de México' (Banxico), 'Banco de Portugal' (BdP), 'Bank for International Settlements' (BIS), 'Bank of Canada' (BoC), 'Bank of England' (BoE), 'Bank of Israel' (BoI), 'Bank of Japan' (BoJ), 'Banque de France' (BdF), 'Czech National Bank' (CNB), 'Deutsche Bundesbank' (BBk), 'European Central Bank' (ECB), 'National Bank of Belgium' (NBB), 'National Bank of Poland' (NBP), 'Norges Bank' (NoB), 'Oesterreichische Nationalbank' (OeNB), 'Sveriges Riksbank' (SRb), and 'Swiss National Bank' (SNB).
+A client for retrieving data and metadata from central bank APIs including 'Banco Central de la República Argentina' (BCRA), 'Banco Central do Brasil' (BCB), 'Banco de España' (BdE), 'Banco de México' (Banxico), 'Banco de Portugal' (BdP), 'Bank for International Settlements' (BIS), 'Bank of Canada' (BoC), 'Bank of England' (BoE), 'Bank of Israel' (BoI), 'Bank of Japan' (BoJ), 'Banque de France' (BdF), 'Czech National Bank' (CNB), 'Deutsche Bundesbank' (BBk), 'European Central Bank' (ECB), 'Federal Reserve Bank of New York' (NY Fed), 'National Bank of Belgium' (NBB), 'National Bank of Poland' (NBP), 'Norges Bank' (NoB), 'Oesterreichische Nationalbank' (OeNB), 'South African Reserve Bank' (SARB), 'Sveriges Riksbank' (SRb), and 'Swiss National Bank' (SNB).
 }
 \section{Options}{
 
 \itemize{
 \item \code{bbk.cache}: Cache API responses on disk. Default \code{FALSE}. See \code{\link[=bbk_cache_dir]{bbk_cache_dir()}}.
-\item \code{bbk.cache_max_age}: Delete cached responses older than this many seconds. Default \code{86400} (1
-day). It doesn't extend how long a response is reused, which each API decides. See
-\code{\link[=bbk_cache_dir]{bbk_cache_dir()}}.
-\item \code{bbk.progress}: Show a progress bar for paginated requests that take longer than a few
-seconds. Default \code{TRUE}. Set to \code{FALSE} to hide it.
+\item \code{bbk.cache_max_age}: Delete cached responses older than this many seconds. Default \code{86400} (1 day).
+It doesn't extend how long a response is reused, which each API decides. See \code{\link[=bbk_cache_dir]{bbk_cache_dir()}}.
+\item \code{bbk.progress}: Show a progress bar for paginated requests that take longer than a few seconds. Default \code{TRUE}.
+Set to \code{FALSE} to hide it.
 }
 }
 

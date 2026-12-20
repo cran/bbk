@@ -17,8 +17,8 @@ The id of the dataset to query (e.g., \code{"CONJ2"}). See \code{\link[=bdf_data
 Language to query. Default \code{"en"}.}
 
 \item{api_key}{(\code{character(1)})\cr
-API key to use for the request. Defaults to the value returned by \code{bdf_key()}, which reads from
-the \code{BANQUEDEFRANCE_KEY} environment variable.}
+API key to use for the request. Defaults to the value returned by \code{bdf_key()}, which reads from the
+\code{BANQUEDEFRANCE_KEY} environment variable.}
 }
 \value{
 A \code{\link[data.table:data.table]{data.table::data.table()}} with columns:
@@ -40,6 +40,8 @@ Other metadata:
 \code{\link[=bbk_dimension]{bbk_dimension()}},
 \code{\link[=bbk_metadata]{bbk_metadata()}},
 \code{\link[=bcb_currencies]{bcb_currencies()}},
+\code{\link[=bcra_currencies]{bcra_currencies()}},
+\code{\link[=bcra_series]{bcra_series()}},
 \code{\link[=bdp_dataset]{bdp_dataset()}},
 \code{\link[=bdp_dimension]{bdp_dimension()}},
 \code{\link[=bdp_domain]{bdp_domain()}},
@@ -64,6 +66,7 @@ Other metadata:
 \code{\link[=onb_hierarchy]{onb_hierarchy()}},
 \code{\link[=onb_metadata]{onb_metadata()}},
 \code{\link[=onb_toc]{onb_toc()}},
+\code{\link[=sarb_releases]{sarb_releases()}},
 \code{\link[=snb_dimension]{snb_dimension()}},
 \code{\link[=snb_metadata]{snb_metadata()}},
 \code{\link[=snb_toc]{snb_toc()}},

@@ -4,22 +4,21 @@
 #'
 #' @param flow (`character(1)`)\cr
 #'   The dataflow to query. See [boi_metadata()] for available dataflows.
-#' @param key (`NULL` | `character(1)`)\cr
-#'   The series key to query using dot-separated dimension values
-#'   (e.g., `"RER_GBP_ILS"`). Use `+` for multiple values in one dimension. If `NULL`, all data for
-#'   the flow is returned. Default `NULL`.
-#' @param start_period (`NULL` | `character(1)` | `integer(1)`)\cr
-#'   Start date of the data (e.g., `"2024-01-01"` or `2024`). If `NULL`, no start date restriction
-#'   is applied. Default `NULL`.
-#' @param end_period (`NULL` | `character(1)` | `integer(1)`)\cr
-#'   End date of the data, in the same format as start_period. If `NULL`, no end date restriction is
-#'   applied. Default `NULL`.
-#' @param first_n (`NULL` | `numeric(1)`)\cr
-#'   Number of observations to retrieve from the start of the series. If `NULL`, no restriction is
-#'   applied. Default `NULL`.
-#' @param last_n (`NULL` | `numeric(1)`)\cr
-#'   Number of observations to retrieve from the end of the series. If `NULL`, no restriction is
-#'   applied. Default `NULL`.
+#' @param key (`character(1)` | `NULL`)\cr
+#'   The series key to query using dot-separated dimension values (e.g., `"RER_GBP_ILS"`).
+#'   Use `+` for multiple values in one dimension. If `NULL`, all data for the flow is returned. Default `NULL`.
+#' @param start_period (`character(1)` | `integer(1)` | `NULL`)\cr
+#'   Start date of the data (e.g., `"2024-01-01"` or `2024`). If `NULL`, no start date restriction is applied.
+#'   Default `NULL`.
+#' @param end_period (`character(1)` | `integer(1)` | `NULL`)\cr
+#'   End date of the data, in the same format as start_period. If `NULL`, no end date restriction is applied.
+#'   Default `NULL`.
+#' @param first_n (`numeric(1)` | `NULL`)\cr
+#'   Number of observations to retrieve from the start of the series. If `NULL`, no restriction is applied.
+#'   Default `NULL`.
+#' @param last_n (`numeric(1)` | `NULL`)\cr
+#'   Number of observations to retrieve from the end of the series. If `NULL`, no restriction is applied.
+#'   Default `NULL`.
 #' @returns A [data.table::data.table()] with the requested data.
 #' @source <https://www.boi.org.il/en/>
 #' @family data
@@ -51,7 +50,7 @@ boi_data = function(
   resource = sdmx_data_resource(flow_ref, key)
   xml = boi(
     resource,
-    accept = "application/vnd.sdmx.genericdata+xml;version=2.1",
+    accept = sdmx_generic_data,
     startPeriod = start_period,
     endPeriod = end_period,
     firstNObservations = first_n,
@@ -65,9 +64,8 @@ boi_data = function(
 #' Retrieve metadata from the Bank of Israel SDMX Web Service.
 #'
 #' @param type (`character(1)`)\cr
-#'   The type of metadata to query.
-#'   One of: `"datastructure"`, `"dataflow"`, `"codelist"`, or `"concept"`.
-#' @param id (`NULL` | `character(1)`)\cr
+#'   The type of metadata to query. One of: `"datastructure"`, `"dataflow"`, `"codelist"`, or `"concept"`.
+#' @param id (`character(1)` | `NULL`)\cr
 #'   The id to query. Default `NULL`.
 #' @param lang (`character(1)`)\cr
 #'   Language for names, either `"en"` or `"he"`. Default `"en"`.
@@ -87,11 +85,7 @@ boi_metadata = function(type, id = NULL, lang = "en") {
   assert_choice(lang, c("en", "he"))
 
   meta = sdmx_metadata_type(type)
-  resource = if (is.null(id)) {
-    paste(meta$resource, "BOI.STATISTICS", sep = "/")
-  } else {
-    paste(meta$resource, "BOI.STATISTICS", toupper(id), sep = "/")
-  }
+  resource = paste(c(meta$resource, "BOI.STATISTICS", toupper(id)), collapse = "/")
   xml = boi(resource)
   entries = xml2::xml_find_all(xml, meta$xpath)
   sdmx_metadata(entries, lang)
@@ -122,50 +116,26 @@ boi_dimension = function(id) {
 }
 
 parse_boi_data = function(xml) {
-  series = xml2::xml_find_all(xml, ".//generic:Series")
-  res = map(series, function(x) {
-    series_key = x |>
-      xml2::xml_find_first("./generic:SeriesKey") |>
-      xml2::xml_children()
-    nms = series_key |>
-      xml2::xml_attr("id") |>
-      tolower()
-    dims = series_key |>
-      xml2::xml_attr("value") |>
-      setNames(nms) |>
-      as.list()
+  ns = xml2::xml_ns(xml)
+  series = xml2::xml_find_all(xml, ".//generic:Series", ns)
+  dt = map_dtr(
+    series,
+    function(x) {
+      dims = sdmx_values(x, "SeriesKey", ns)
+      key = paste(dims, collapse = ".")
+      freq = sdmx_freq(dims[["freq"]])
+      obs = sdmx_obs(x, freq, ns)
 
-    obs = xml2::xml_find_all(x, "./generic:Obs[generic:ObsValue]")
-    date = obs |>
-      xml2::xml_find_all("./generic:ObsDimension") |>
-      xml2::xml_attr("value")
-    value = obs |>
-      xml2::xml_find_all("./generic:ObsValue") |>
-      xml2::xml_attr("value") |>
-      as.numeric()
-
-    key = paste(dims, collapse = ".")
-    freq = if ("freq" %in% names(dims)) sdmx_freq(dims[["freq"]]) else NA_character_
-
-    extra = dims[names(dims) %nin% "freq"]
-    data = c(
-      list(date = parse_date(date, freq), key = key, value = value, freq = freq),
-      extra
-    )
-    as.data.table(data)
-  })
-  res = res |>
-    rbindlist(fill = TRUE) |>
-    setcolorder(col_order, skip_absent = TRUE)
-  res[]
+      extra = dims[names(dims) != "freq"]
+      data = c(list(date = obs$date, key = key, value = obs$value, freq = freq), extra)
+      as.data.table(data)
+    },
+    .fill = TRUE
+  )
+  setcolorder(dt, col_order, skip_absent = TRUE)
+  dt[]
 }
 
 boi = function(resource, ..., accept = NULL) {
-  sdmx_request(
-    "https://edge.boi.gov.il/FusionEdgeServer/ws/public/sdmxapi/rest",
-    resource,
-    \(resp) sdmx_error_body(resp),
-    ...,
-    accept = accept
-  )
+  sdmx_request("https://edge.boi.gov.il/FusionEdgeServer/ws/public/sdmxapi/rest", resource, ..., accept = accept)
 }

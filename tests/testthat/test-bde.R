@@ -32,10 +32,7 @@ test_that("parse_bde_data works", {
   json = readRDS(test_path("fixtures", "bde-data.rds"))
   actual = parse_bde_data(json)
   expect_data_table(actual, min.rows = 1L)
-  expect_identical(
-    unique(actual$key),
-    c("DTNPDE2010_P0000P_PS_APU", "DTNSEC2010_S0000P_APU_SUMAMOVIL")
-  )
+  expect_identical(unique(actual$key), c("DTNPDE2010_P0000P_PS_APU", "DTNSEC2010_S0000P_APU_SUMAMOVIL"))
   expect_posixct(actual$date)
   expect_all_false(unlist(map(actual, class)) == "list")
 })
@@ -50,4 +47,11 @@ test_that("parse_bde_data translates Spanish metadata names", {
     disjunct.from = c("unidades", "fuente", "primer_valor", "first_value")
   )
   expect_posixct(actual$date)
+})
+
+test_that("parse_bde_data translates Spanish metadata names in a C locale", {
+  json = readRDS(test_path("fixtures", "bde-data-es.rds"))
+  expected = names(parse_bde_data(json))
+  withr::local_locale(c(LC_CTYPE = "C"))
+  expect_named(parse_bde_data(json), expected)
 })

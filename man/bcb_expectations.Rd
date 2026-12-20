@@ -18,30 +18,28 @@ bcb_expectations(
 \item{type}{(\code{character(1)})\cr
 The forecast horizon. One of \code{"annual"}, \code{"monthly"}, or \code{"quarterly"}. Default \code{"annual"}.}
 
-\item{indicator}{(\code{NULL} | \code{character(1)})\cr
-The economic indicator to filter on (e.g. \code{"IPCA"}, \code{"Selic"}, \code{"Câmbio"}). If \code{NULL}, all
-indicators are returned. Default \code{NULL}.}
-
-\item{start_date}{(\code{NULL} | \code{Date(1)} | \code{character(1)})\cr
-Start of the survey date range (e.g., \code{"2024-01-01"}). If \code{NULL}, no lower bound is applied.
+\item{indicator}{(\code{character(1)} | \code{NULL})\cr
+The economic indicator to filter on (e.g. \code{"IPCA"}, \code{"Selic"}, \code{"Câmbio"}). If \code{NULL}, all indicators are returned.
 Default \code{NULL}.}
 
-\item{end_date}{(\code{NULL} | \code{Date(1)} | \code{character(1)})\cr
-End of the survey date range, in the same format as start_date. If \code{NULL}, no upper bound is
-applied. Default \code{NULL}.}
+\item{start_date}{(\code{Date(1)} | \code{character(1)} | \code{NULL})\cr
+Start of the survey date range (e.g., \code{"2024-01-01"}). If \code{NULL}, no lower bound is applied. Default \code{NULL}.}
+
+\item{end_date}{(\code{Date(1)} | \code{character(1)} | \code{NULL})\cr
+End of the survey date range, in the same format as start_date. If \code{NULL}, no upper bound is applied.
+Default \code{NULL}.}
 }
 \value{
-A \code{\link[data.table:data.table]{data.table::data.table()}} with columns \code{date}, \code{indicator}, \code{detail}, \code{reference},
-\code{mean}, \code{median}, \code{sd}, \code{min}, \code{max}, \code{respondents}, and \code{base}.
+A \code{\link[data.table:data.table]{data.table::data.table()}} with columns \code{date}, \code{indicator}, \code{detail}, \code{reference}, \code{mean}, \code{median},
+\code{sd}, \code{min}, \code{max}, \code{respondents}, and \code{base}.
 }
 \description{
-Retrieve market expectations from the Banco Central do Brasil Focus survey (Relatório Focus) via
-the Olinda API. Each row is the summary of survey responses collected on a given date for a future
-reference period.
+Retrieve market expectations from the Banco Central do Brasil Focus survey (Relatório Focus) via the Olinda API.
+Each row is the summary of survey responses collected on a given date for a future reference period.
 }
 \details{
-Querying without a filter returns the full history, which is large; supplying \code{indicator} and/or a
-date range is recommended.
+Querying without a filter returns the full history, which is large; supplying \code{indicator} and/or a date range is
+recommended.
 }
 \examples{
 \dontshow{if (curl::has_internet()) withAutoprint(\{ # examplesIf}
@@ -61,6 +59,8 @@ Other data:
 \code{\link[=bcb_inflation]{bcb_inflation()}},
 \code{\link[=bcb_selic]{bcb_selic()}},
 \code{\link[=bcb_top5]{bcb_top5()}},
+\code{\link[=bcra_data]{bcra_data()}},
+\code{\link[=bcra_fx_rates]{bcra_fx_rates()}},
 \code{\link[=bde_data]{bde_data()}},
 \code{\link[=bde_latest]{bde_latest()}},
 \code{\link[=bdf_codelist]{bdf_codelist()}},
@@ -74,17 +74,30 @@ Other data:
 \code{\link[=boj_data]{boj_data()}},
 \code{\link[=cnb_czeonia]{cnb_czeonia()}},
 \code{\link[=cnb_data]{cnb_data()}},
+\code{\link[=cnb_fx_averages]{cnb_fx_averages()}},
+\code{\link[=cnb_fx_forwards]{cnb_fx_forwards()}},
 \code{\link[=cnb_fx_other_rates]{cnb_fx_other_rates()}},
 \code{\link[=cnb_fx_rates]{cnb_fx_rates()}},
+\code{\link[=cnb_omo]{cnb_omo()}},
 \code{\link[=cnb_pribor]{cnb_pribor()}},
+\code{\link[=cnb_skd]{cnb_skd()}},
 \code{\link[=ecb_data]{ecb_data()}},
 \code{\link[=nbb_data]{nbb_data()}},
 \code{\link[=nbp_fx_rates]{nbp_fx_rates()}},
 \code{\link[=nbp_gold]{nbp_gold()}},
 \code{\link[=nob_data]{nob_data()}},
+\code{\link[=nyfed_rates]{nyfed_rates()}},
+\code{\link[=nyfed_repo]{nyfed_repo()}},
+\code{\link[=nyfed_soma]{nyfed_soma()}},
 \code{\link[=onb_data]{onb_data()}},
+\code{\link[=sarb_data]{sarb_data()}},
+\code{\link[=sarb_indicators]{sarb_indicators()}},
+\code{\link[=sarb_rates]{sarb_rates()}},
+\code{\link[=sarb_release_data]{sarb_release_data()}},
 \code{\link[=snb_data]{snb_data()}},
 \code{\link[=srb_cross_rates]{srb_cross_rates()}},
-\code{\link[=srb_data]{srb_data()}}
+\code{\link[=srb_data]{srb_data()}},
+\code{\link[=srb_forecasts]{srb_forecasts()}},
+\code{\link[=srb_swestr]{srb_swestr()}}
 }
 \concept{data}

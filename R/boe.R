@@ -33,50 +33,47 @@ boe_data = function(key, start_date, end_date = Sys.Date()) {
 
   xml = boe(
     SeriesCodes = key,
-    Datefrom = boe_date(start_date),
-    Dateto = boe_date(end_date)
+    Datefrom = format_boe_date(start_date),
+    Dateto = format_boe_date(end_date)
   )
   parse_boe_data(xml)
 }
 
 # the BoE expects dd/Mmm/yyyy with English month abbreviations, so avoid the locale-aware %b
-boe_date = function(x) {
+format_boe_date = function(x) {
   lt = as.POSIXlt(x)
   sprintf("%02d/%s/%d", lt$mday, month.abb[lt$mon + 1L], lt$year + 1900L)
 }
 
 parse_boe_data = function(xml) {
+  xml2::xml_ns_strip(xml)
+  ns = xml2::xml_ns(xml)
   xml |>
-    xml2::xml_ns_strip() |>
     xml2::xml_children() |>
-    map(function(x) {
-      id = xml2::xml_attr(x, "SCODE")
-      desc = xml2::xml_attr(x, "DESC")
-      freq_name = x |>
-        xml2::xml_find_first("./Cube[@FREQ_NAME]") |>
-        xml2::xml_attr("FREQ_NAME") |>
-        tolower()
-      attrs = xml2::xml_find_all(x, "./Cube[@CAT_NAME]")
-      nms = xml2::xml_attr(attrs, "CAT_NAME")
-      nms = chartr(" ", "_", tolower(nms))
-      attrs = attrs |>
-        xml2::xml_attr("VAL_DESC") |>
-        setNames(nms) |>
-        as.list()
+    map_dtr(
+      function(x) {
+        id = xml2::xml_attr(x, "SCODE")
+        desc = xml2::xml_attr(x, "DESC")
+        freq_name = x |>
+          xml2::xml_find_first("./Cube[@FREQ_NAME]", ns) |>
+          xml2::xml_attr("FREQ_NAME") |>
+          tolower()
+        attrs = xml2::xml_find_all(x, "./Cube[@CAT_NAME]", ns)
+        nms = xml2::xml_attr(attrs, "CAT_NAME")
+        nms = chartr(" ", "_", tolower(nms))
+        attrs = attrs |>
+          xml2::xml_attr("VAL_DESC") |>
+          setNames(nms) |>
+          as.list()
 
-      vals = xml2::xml_find_all(x, "./Cube[@TIME and @OBS_VALUE]")
-      date = as.Date(xml2::xml_attr(vals, "TIME"))
-      value = as.numeric(xml2::xml_attr(vals, "OBS_VALUE"))
-      dt = as.data.table(list(
-        date = date,
-        key = id,
-        value = value,
-        description = desc,
-        freq = freq_name
-      ))
-      dt[, (names(attrs)) := attrs]
-    }) |>
-    rbindlist(fill = TRUE)
+        vals = xml2::xml_find_all(x, "./Cube[@TIME and @OBS_VALUE]", ns)
+        date = as.Date(xml2::xml_attr(vals, "TIME"))
+        value = as.numeric(xml2::xml_attr(vals, "OBS_VALUE"))
+        dt = as.data.table(list(date = date, key = id, value = value, description = desc, freq = freq_name))
+        dt[, names(attrs) := attrs]
+      },
+      .fill = TRUE
+    )
 }
 
 boe = function(...) {
@@ -84,7 +81,7 @@ boe = function(...) {
     req_url_query(..., xml.x = "yes", .multi = "comma") |>
     req_error(
       is_error = function(resp) {
-        resp_status(resp) >= 400L || grepl("errorpage", resp_url(resp), ignore.case = TRUE)
+        resp_is_error(resp) || grepl("errorpage", resp_url(resp), ignore.case = TRUE)
       },
       body = boe_error_body
     ) |>

@@ -3,19 +3,18 @@
 #' Retrieve time series data from the BdF Webstat API.
 #'
 #' @param ... (`any`)\cr
-#'   Extra arguments appended to the API request.
-#'   Combined with the default arguments with [modifyList()].
-#' @param key (`NULL` | `character(1)`)\cr
+#'   Extra arguments appended to the API request. Combined with the default arguments with [modifyList()].
+#' @param key (`character(1)` | `NULL`)\cr
 #'   The series key to query. Default `NULL`.
-#' @param start_date (`NULL` | `character(1)` | `Date(1)`)\cr
-#'   Start date of the data. Default `NULL`.
-#' @param end_date (`NULL` | `character(1)` | `Date(1)`)\cr
-#'   End date of the data. Default `NULL`.
+#' @param start_date (`character(1)` | `Date(1)` | `NULL`)\cr
+#'   Start date of the data. Ignored if `where` is passed in `...`. Default `NULL`.
+#' @param end_date (`character(1)` | `Date(1)` | `NULL`)\cr
+#'   End date of the data. Ignored if `where` is passed in `...`. Default `NULL`.
 #' @param lang (`character(1)`)\cr
 #'   Language to query. Default `"en"`.
 #' @param api_key (`character(1)`)\cr
-#'   API key to use for the request. Defaults to the value returned by `bdf_key()`, which reads from
-#'   the `BANQUEDEFRANCE_KEY` environment variable.
+#'   API key to use for the request. Defaults to the value returned by `bdf_key()`, which reads from the
+#'   `BANQUEDEFRANCE_KEY` environment variable.
 #' @returns A [data.table::data.table()] with the requested data.
 #' @source <https://webstat.banque-france.fr/en/pages/guide-migration-api/>
 #' @family data
@@ -133,13 +132,33 @@ bdf_dimension = function(dataset_id, lang = "en", api_key = bdf_key()) {
   parse_bdf_dimension(dt)
 }
 
+parse_bdf_data = function(dt) {
+  path_cols = grepv("^path_", names(dt))
+  dt[, (path_cols) := map(.SD, strsplit, ",", fixed = TRUE), .SDcols = path_cols]
+  json_cols = intersect("observations_attributes_and_values", names(dt))
+  dt[, (json_cols) := map(.SD, parse_bdf_json), .SDcols = json_cols]
+  dt[]
+}
+
+# the CSV export doubles the quotes of the JSON it embeds
+parse_bdf_json = function(x) {
+  map(gsub('""', '"', x, fixed = TRUE), jsonlite::fromJSON)
+}
+
+parse_bdf_dataset = function(dt) {
+  paths_cols = grepv("^paths_", names(dt))
+  dt[, (paths_cols) := map(.SD, strsplit, ",", fixed = TRUE), .SDcols = paths_cols]
+  codelist_cols = grepv("_codelists$", names(dt))
+  dt[, (codelist_cols) := map(.SD, parse_bdf_json), .SDcols = codelist_cols]
+  dt[]
+}
+
 parse_bdf_dimension = function(dt) {
   empty = data.table(id = character(), position = integer(), codelist = character())
   if (nrow(dt) == 0L || "dimensions_and_codelists" %nin% names(dt)) {
     return(empty)
   }
-  raw = gsub('""', '"', dt$dimensions_and_codelists[[1L]], fixed = TRUE)
-  obj = jsonlite::fromJSON(raw)
+  obj = parse_bdf_json(dt$dimensions_and_codelists[[1L]])[[1L]]
   if (length(obj) == 0L) {
     return(empty)
   }
@@ -150,71 +169,27 @@ parse_bdf_dimension = function(dt) {
   )
 }
 
-parse_bdf_data = function(dt) {
-  cols = names(dt)
-  path_cols = grepv("^path_", cols)
-  if (length(path_cols) > 0L) {
-    dt[, (path_cols) := map(mget(path_cols), \(x) strsplit(x, ",", fixed = TRUE))]
-  }
-  if ("observations_attributes_and_values" %in% cols) {
-    observations_attributes_and_values = NULL # nolint
-    dt[,
-      observations_attributes_and_values := gsub(
-        '""',
-        '"',
-        observations_attributes_and_values,
-        fixed = TRUE
-      )
-    ]
-    dt[,
-      observations_attributes_and_values := map(
-        observations_attributes_and_values,
-        jsonlite::fromJSON
-      )
-    ]
-  }
-  dt[]
-}
-
-parse_bdf_dataset = function(dt) {
-  cols = names(dt)
-  paths_cols = grepv("^paths_", cols)
-  if (length(paths_cols) > 0L) {
-    dt[, (paths_cols) := map(mget(paths_cols), \(x) strsplit(x, ",", fixed = TRUE))]
-  }
-  codelist_cols = grepv("_codelists$", cols)
-  if (length(codelist_cols) > 0L) {
-    dt[,
-      (codelist_cols) := map(mget(codelist_cols), function(x) {
-        map(gsub('""', '"', x, fixed = TRUE), jsonlite::fromJSON)
-      })
-    ]
-  }
-  dt[]
-}
-
 bdf = function(resource, ..., api_key = bdf_key()) {
   tf = tempfile()
   on.exit(unlink(tf), add = TRUE)
   base_request("https://webstat.banque-france.fr/api/explore/v2.1/catalog/datasets") |>
     req_url_path_append(resource) |>
-    req_headers(Authorization = paste("Apikey", api_key)) |>
+    req_headers_redacted(Authorization = paste("Apikey", api_key)) |>
     req_error(body = bdf_error_body) |>
     req_url_query(..., delimiter = ";", compressed = TRUE) |>
     req_perform(path = tf)
   fread(file = tf, sep = ";")
 }
 
+bdf_key = function() {
+  get_api_key("BANQUEDEFRANCE_KEY")
+}
+
 bdf_error_body = function(resp) {
-  content_type = resp_content_type(resp)
-  if (identical(content_type, "application/json")) {
+  if (resp_is_json(resp)) {
     json = resp_body_json(resp)
     msg = c(json$error_key, json$message)
     docs = "See docs at <https://webstat.banque-france.fr/en/pages/guide-migration-api>" # nolint
     c(msg, docs)
   }
-}
-
-bdf_key = function() {
-  get_api_key("BANQUEDEFRANCE_KEY")
 }

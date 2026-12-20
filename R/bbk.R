@@ -4,9 +4,9 @@
 #'
 #' @param flow (`character(1)`)\cr
 #'   The flow to query, 5-8 characters. See [bbk_metadata()] for available dataflows.
-#' @param key (`NULL` | `character()`)\cr
+#' @param key (`character()` | `NULL`)\cr
 #'   The series keys to query.
-#' @param start_period (`NULL` | `character(1)` | `integer(1)`)\cr
+#' @param start_period (`character(1)` | `integer(1)` | `NULL`)\cr
 #'   The start date of the data. Supported formats:
 #'   * YYYY for annual data (e.g., `2019`)
 #'   * YYYY-S\[1-2\] for semi-annual data (e.g., `"2019-S1"`)
@@ -15,21 +15,19 @@
 #'   * YYYY-W\[01-53\] for weekly data (e.g., `"2019-W01"`)
 #'   * YYYY-MM-DD for daily and business data (e.g., `"2019-01-01"`)
 #'
-#'   If `NULL`, no start date restriction is applied (data retrieved from the earliest available
-#'   date). Default `NULL`.
-#' @param end_period (`NULL` | `character(1)` | `integer(1)`)\cr
-#'   The end date of the data, in the same format as start_period. If `NULL`, no end date
-#'   restriction is applied (data retrieved up to the most recent available date). Default `NULL`.
-#' @param first_n (`NULL` | `numeric(1)`)\cr
-#'   Number of observations to retrieve from the start of the series. If `NULL`, no restriction is
-#'   applied. Default `NULL`.
-#' @param last_n (`NULL` | `numeric(1)`)\cr
-#'   Number of observations to retrieve from the end of the series. If `NULL`, no restriction is
-#'   applied. Default `NULL`.
-#' @param updated_after (`NULL` | `character(1)` | `Date(1)` | `POSIXct(1)`)\cr
-#'   Retrieve only observations updated after the given timestamp (e.g.,
-#'   `"2024-06-01T00:00:00"`). Useful for incremental retrieval. If `NULL`, no restriction is
-#'   applied. Default `NULL`.
+#'   If `NULL`, no start date restriction is applied (data retrieved from the earliest available date). Default `NULL`.
+#' @param end_period (`character(1)` | `integer(1)` | `NULL`)\cr
+#'   The end date of the data, in the same format as start_period. If `NULL`, no end date restriction is applied (data
+#'   retrieved up to the most recent available date). Default `NULL`.
+#' @param first_n (`numeric(1)` | `NULL`)\cr
+#'   Number of observations to retrieve from the start of the series. If `NULL`, no restriction is applied.
+#'   Default `NULL`.
+#' @param last_n (`numeric(1)` | `NULL`)\cr
+#'   Number of observations to retrieve from the end of the series. If `NULL`, no restriction is applied.
+#'   Default `NULL`.
+#' @param updated_after (`character(1)` | `Date(1)` | `POSIXct(1)` | `NULL`)\cr
+#'   Retrieve only observations updated after the given timestamp (e.g., `"2024-06-01T00:00:00"`).
+#'   Useful for incremental retrieval. If `NULL`, no restriction is applied. Default `NULL`.
 #' @returns A [data.table::data.table()] with the requested data.
 #' @source <https://api.statistiken.bundesbank.de/>
 #' @family data
@@ -77,9 +75,9 @@ bbk_data = function(
   updated_after = assert_timestampish(updated_after, null.ok = TRUE)
 
   resource = sdmx_data_resource(flow, key)
-  xml = bbk_make_request(
+  xml = bbk(
     resource = resource,
-    accept = "application/vnd.sdmx.genericdata+xml;version=2.1",
+    accept = sdmx_generic_data,
     startPeriod = start_period,
     endPeriod = end_period,
     firstNObservations = first_n,
@@ -107,9 +105,11 @@ bbk_data = function(
 #' }
 bbk_series = function(key) {
   assert_string(key, min.chars = 1L)
-  body = bbk_build_request("data/tsIdList", accept = "application/vnd.bbk.data+csv-zip") |>
+  body = base_request(bbk_base_url) |>
+    req_url_path_append("data/tsIdList") |>
+    req_headers(`Accept-Language` = "en", accept = "application/vnd.bbk.data+csv-zip") |>
     req_body_json(key, auto_unbox = FALSE) |>
-    req_bbk_retry() |>
+    req_error(body = bbk_error_body) |>
     req_perform() |>
     resp_body_raw()
   parse_bbk_series(body, key)
@@ -120,14 +120,12 @@ bbk_series = function(key) {
 #' Retrieve metadata from the Bundesbank time series database via the SDMX Web Service.
 #'
 #' @param type (`character(1)`)\cr
-#'   The type of metadata to query.
-#'   One of: `"datastructure"`, `"dataflow"`, `"codelist"`, or `"concept"`.
-#' @param id (`NULL` | `character(1)`)\cr
+#'   The type of metadata to query. One of: `"datastructure"`, `"dataflow"`, `"codelist"`, or `"concept"`.
+#' @param id (`character(1)` | `NULL`)\cr
 #'   The id to query. Default `NULL`.
 #' @param lang (`character(1)`)\cr
 #'   Language to query, either `"en"` or `"de"`. Default `"en"`.
-#' @returns A [data.table::data.table()] with the requested metadata.
-#' The columns are:
+#' @returns A [data.table::data.table()] with the requested metadata. The columns are:
 #'   \item{id}{The id of the metadata}
 #'   \item{name}{The name of the metadata}
 #' @source <https://api.statistiken.bundesbank.de/>
@@ -142,16 +140,11 @@ bbk_series = function(key) {
 #' }
 bbk_metadata = function(type, id = NULL, lang = "en") {
   assert_choice(type, c("datastructure", "dataflow", "codelist", "concept"))
-  args = switch(
-    type,
-    datastructure = list("datastructure/BBK", "//structure:DataStructure"),
-    dataflow = list("dataflow/BBK", "//structure:Dataflow"),
-    codelist = list("codelist/BBK", "//structure:Codelist"),
-    concept = list("conceptscheme/BBK", "//structure:ConceptScheme")
-  )
-  dt = do.call(fetch_bbk_metadata, c(args, list(id, lang)))
+  meta = sdmx_metadata_type(type, ns_prefix = "structure")
+  dt = fetch_bbk_metadata(meta$resource, meta$xpath, id, lang)
   name = NULL
-  dt[!nzchar(name), name := NA_character_][]
+  dt[!nzchar(name), let(name = NA_character_)]
+  dt[]
 }
 
 #' Fetch Deutsche Bundesbank (BBk) dimensions
@@ -174,8 +167,43 @@ bbk_metadata = function(type, id = NULL, lang = "en") {
 bbk_dimension = function(id) {
   assert_string(id, min.chars = 1L)
   resource = paste("metadata", "datastructure", "BBK", toupper(id), sep = "/")
-  xml = bbk_make_request(resource)
+  xml = bbk(resource)
   sdmx_dimension(xml, ns_prefix = "structure")
+}
+
+parse_bbk_data = function(xml) {
+  ns = xml2::xml_ns(xml)
+  series = xml2::xml_find_all(xml, ".//generic:Series", ns)
+  dt = map_dtr(
+    series,
+    function(x) {
+      data = bbk_attrs(c(sdmx_values(x, "SeriesKey", ns), sdmx_values(x, "Attributes", ns)))
+      data$freq = sdmx_freq(data$time_format)
+      data[c("date", "value")] = sdmx_obs(x, data$freq, ns)
+      as.data.table(data)
+    },
+    .fill = TRUE
+  )
+  decimals = NULL
+  dt[, let(decimals = as.integer(decimals))]
+  setcolorder(dt, col_order, skip_absent = TRUE)
+  dt[]
+}
+
+bbk_attrs = function(data) {
+  nms = sub("^bbk_(seis_)?", "", names(data))
+  names(data) = sub("^std_", "", nms)
+  for (eng in grepv("_eng$", names(data))) {
+    german = sub("_eng$", "", eng)
+    if (is.na(data[[eng]]) && german %in% names(data)) {
+      data[[eng]] = data[[german]]
+    }
+    data = data[names(data) != german]
+  }
+  nms = sub("_eng$", "", names(data))
+  nms[nms == "id"] = "key"
+  nms[nms == "web_category"] = "category"
+  setNames(data, nms)
 }
 
 parse_bbk_series = function(body, key) {
@@ -186,8 +214,7 @@ parse_bbk_series = function(body, key) {
   writeBin(body, tf)
   utils::unzip(tf, exdir = td)
 
-  files = list.files(td, full.names = TRUE)
-  path = grepv("\\.csv$", files)[[1L]]
+  path = list.files(td, pattern = "\\.csv$", full.names = TRUE)[[1L]]
 
   lines = readLines(path, encoding = "UTF-8")
   data_start = grep("^\"?\\d{4}[-,]", lines)[1L]
@@ -199,12 +226,11 @@ parse_bbk_series = function(body, key) {
     setnames(dt, c("date", "value"))
   }
   value = NULL
-  dt[value %in% c(".", "-"), value := NA_character_]
+  dt[value %in% c(".", "-"), let(value = NA_character_)]
   dt = na.omit(dt)
 
   metadata = lines[seq_len(data_start - 1L)]
-  title = sub("^[\",]+", "", metadata[[2L]])
-  title = sub("[\",]+$", "", title)
+  title = gsub("^[\",]+|[\",]+$", "", metadata[[2L]])
   freq = extract_metadata(metadata, "^Time format code")
   unit = extract_metadata(metadata, "^Unit \\(in english\\),")
   if (is.na(unit)) {
@@ -234,112 +260,26 @@ parse_bbk_series = function(body, key) {
   dt[]
 }
 
-parse_bbk_data = function(xml) {
-  series = xml2::xml_find_all(xml, ".//generic:Series")
-  dt = map(series, function(x) {
-    series_key = x |>
-      xml2::xml_find_first(".//generic:SeriesKey") |>
-      xml2::xml_children()
-    nms = series_key |>
-      xml2::xml_attr("id") |>
-      tolower()
-    series_key = series_key |>
-      xml2::xml_attr("value") |>
-      setNames(nms) |>
-      as.list()
-
-    attrs = x |>
-      xml2::xml_find_first("./generic:Attributes") |>
-      xml2::xml_children()
-    nms = attrs |>
-      xml2::xml_attr("id") |>
-      tolower()
-    attrs = attrs |>
-      xml2::xml_attr("value") |>
-      setNames(nms) |>
-      as.list()
-
-    data = c(series_key, attrs)
-    nms = names(data)
-    nms = sub("^bbk_(seis_)?", "", nms)
-    nms = sub("^std_", "", nms)
-    has_eng = paste0(nms, "_eng") %in% nms
-    for (i in which(has_eng)) {
-      j = match(paste0(nms[[i]], "_eng"), nms)
-      if (is.na(data[[j]])) {
-        data[[j]] = data[[i]]
-      }
-    }
-    data = data[!has_eng]
-    nms = sub("_eng$", "", nms[!has_eng])
-    # fmt: skip
-    nms = fcase(
-      nms == "id", "key",
-      nms == "web_category", "category",
-      default = nms
-    )
-    names(data) = nms
-
-    data$freq = sdmx_freq(data$time_format)
-
-    entries = xml2::xml_find_all(x, ".//generic:Obs[generic:ObsValue]")
-    data$date = entries |>
-      xml2::xml_find_all(".//generic:ObsDimension") |>
-      xml2::xml_attr("value") |>
-      parse_date(data$freq)
-
-    data$value = entries |>
-      xml2::xml_find_all(".//generic:ObsValue") |>
-      xml2::xml_attr("value") |>
-      as.numeric()
-
-    as.data.table(data)
-  }) |>
-    rbindlist(fill = TRUE)
-  decimals = NULL
-  dt[, decimals := as.integer(decimals)]
-  setcolorder(dt, col_order, skip_absent = TRUE)
-  dt[]
-}
-
 fetch_bbk_metadata = function(resource, xpath, id = NULL, lang = "en") {
   assert_choice(lang, c("en", "de"))
   assert_string(id, min.chars = 1L, null.ok = TRUE)
 
-  resource = paste("metadata", resource, sep = "/")
-  if (!is.null(id)) {
-    resource = paste(resource, toupper(id), sep = "/")
-  }
-  xml = bbk_make_request(resource)
+  resource = paste(c("metadata", resource, "BBK", toupper(id)), collapse = "/")
+  xml = bbk(resource)
   entries = xml2::xml_find_all(xml, xpath)
   sdmx_metadata(entries, lang, ns_prefix = "common")
 }
 
+bbk_base_url = "https://api.statistiken.bundesbank.de/rest"
+
+bbk = function(resource, ..., accept = NULL) {
+  sdmx_request(bbk_base_url, resource, ..., accept = accept, error_body = bbk_error_body)
+}
+
 bbk_error_body = function(resp) {
-  content_type = resp_content_type(resp)
-  if (identical(content_type, "application/json")) {
+  if (resp_is_json(resp)) {
     msg = resp_body_json(resp)$title
     docs = "See docs at <https://api.statistiken.bundesbank.de/doc/index.html>" # nolint
     c(msg, docs)
   }
-}
-
-bbk_base_url = "https://api.statistiken.bundesbank.de/rest"
-
-bbk_build_request = function(resource, accept = NULL) {
-  request(bbk_base_url) |>
-    req_user_agent(bbk_user_agent()) |>
-    req_headers(`Accept-Language` = "en", accept = accept) |>
-    req_url_path_append(resource) |>
-    req_error(body = bbk_error_body)
-}
-
-bbk_make_request = function(resource, ..., accept = NULL) {
-  sdmx_request(
-    bbk_base_url,
-    resource,
-    bbk_error_body,
-    ...,
-    accept = accept
-  )
 }

@@ -20,26 +20,25 @@ boi_data(
 \item{flow}{(\code{character(1)})\cr
 The dataflow to query. See \code{\link[=boi_metadata]{boi_metadata()}} for available dataflows.}
 
-\item{key}{(\code{NULL} | \code{character(1)})\cr
-The series key to query using dot-separated dimension values
-(e.g., \code{"RER_GBP_ILS"}). Use \code{+} for multiple values in one dimension. If \code{NULL}, all data for
-the flow is returned. Default \code{NULL}.}
+\item{key}{(\code{character(1)} | \code{NULL})\cr
+The series key to query using dot-separated dimension values (e.g., \code{"RER_GBP_ILS"}).
+Use \code{+} for multiple values in one dimension. If \code{NULL}, all data for the flow is returned. Default \code{NULL}.}
 
-\item{start_period}{(\code{NULL} | \code{character(1)} | \code{integer(1)})\cr
-Start date of the data (e.g., \code{"2024-01-01"} or \code{2024}). If \code{NULL}, no start date restriction
-is applied. Default \code{NULL}.}
+\item{start_period}{(\code{character(1)} | \code{integer(1)} | \code{NULL})\cr
+Start date of the data (e.g., \code{"2024-01-01"} or \code{2024}). If \code{NULL}, no start date restriction is applied.
+Default \code{NULL}.}
 
-\item{end_period}{(\code{NULL} | \code{character(1)} | \code{integer(1)})\cr
-End date of the data, in the same format as start_period. If \code{NULL}, no end date restriction is
-applied. Default \code{NULL}.}
+\item{end_period}{(\code{character(1)} | \code{integer(1)} | \code{NULL})\cr
+End date of the data, in the same format as start_period. If \code{NULL}, no end date restriction is applied.
+Default \code{NULL}.}
 
-\item{first_n}{(\code{NULL} | \code{numeric(1)})\cr
-Number of observations to retrieve from the start of the series. If \code{NULL}, no restriction is
-applied. Default \code{NULL}.}
+\item{first_n}{(\code{numeric(1)} | \code{NULL})\cr
+Number of observations to retrieve from the start of the series. If \code{NULL}, no restriction is applied.
+Default \code{NULL}.}
 
-\item{last_n}{(\code{NULL} | \code{numeric(1)})\cr
-Number of observations to retrieve from the end of the series. If \code{NULL}, no restriction is
-applied. Default \code{NULL}.}
+\item{last_n}{(\code{numeric(1)} | \code{NULL})\cr
+Number of observations to retrieve from the end of the series. If \code{NULL}, no restriction is applied.
+Default \code{NULL}.}
 }
 \value{
 A \code{\link[data.table:data.table]{data.table::data.table()}} with the requested data.
@@ -69,6 +68,8 @@ Other data:
 \code{\link[=bcb_inflation]{bcb_inflation()}},
 \code{\link[=bcb_selic]{bcb_selic()}},
 \code{\link[=bcb_top5]{bcb_top5()}},
+\code{\link[=bcra_data]{bcra_data()}},
+\code{\link[=bcra_fx_rates]{bcra_fx_rates()}},
 \code{\link[=bde_data]{bde_data()}},
 \code{\link[=bde_latest]{bde_latest()}},
 \code{\link[=bdf_codelist]{bdf_codelist()}},
@@ -81,17 +82,30 @@ Other data:
 \code{\link[=boj_data]{boj_data()}},
 \code{\link[=cnb_czeonia]{cnb_czeonia()}},
 \code{\link[=cnb_data]{cnb_data()}},
+\code{\link[=cnb_fx_averages]{cnb_fx_averages()}},
+\code{\link[=cnb_fx_forwards]{cnb_fx_forwards()}},
 \code{\link[=cnb_fx_other_rates]{cnb_fx_other_rates()}},
 \code{\link[=cnb_fx_rates]{cnb_fx_rates()}},
+\code{\link[=cnb_omo]{cnb_omo()}},
 \code{\link[=cnb_pribor]{cnb_pribor()}},
+\code{\link[=cnb_skd]{cnb_skd()}},
 \code{\link[=ecb_data]{ecb_data()}},
 \code{\link[=nbb_data]{nbb_data()}},
 \code{\link[=nbp_fx_rates]{nbp_fx_rates()}},
 \code{\link[=nbp_gold]{nbp_gold()}},
 \code{\link[=nob_data]{nob_data()}},
+\code{\link[=nyfed_rates]{nyfed_rates()}},
+\code{\link[=nyfed_repo]{nyfed_repo()}},
+\code{\link[=nyfed_soma]{nyfed_soma()}},
 \code{\link[=onb_data]{onb_data()}},
+\code{\link[=sarb_data]{sarb_data()}},
+\code{\link[=sarb_indicators]{sarb_indicators()}},
+\code{\link[=sarb_rates]{sarb_rates()}},
+\code{\link[=sarb_release_data]{sarb_release_data()}},
 \code{\link[=snb_data]{snb_data()}},
 \code{\link[=srb_cross_rates]{srb_cross_rates()}},
-\code{\link[=srb_data]{srb_data()}}
+\code{\link[=srb_data]{srb_data()}},
+\code{\link[=srb_forecasts]{srb_forecasts()}},
+\code{\link[=srb_swestr]{srb_swestr()}}
 }
 \concept{data}

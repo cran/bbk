@@ -20,10 +20,7 @@ test_that("boc_data returns an empty table for a window without observations", {
     label = "Daily exchange rates",
     description = "The daily average exchange rates",
     link = "https://www.bankofcanada.ca/",
-    metadata = list(
-      unit = "Canadian dollars per foreign currency unit",
-      frequency = "Business daily"
-    )
+    metadata = list(unit = "Canadian dollars per foreign currency unit", frequency = "Business daily")
   )
 
   local_mocked_bindings(
@@ -83,16 +80,41 @@ test_that("boc_metadata works for a group with a single series", {
   )
   local_mocked_bindings(boc = \(...) list(groupDetail = group_detail))
   dt = boc_metadata(group_name = "G")
-  expect_named(
-    dt,
-    c(
-      "group_name",
-      "group_label",
-      "group_description",
-      "series_label",
-      "series_link",
-      "series_name"
-    )
-  )
+  expect_named(dt, c("group_name", "group_label", "group_description", "series_label", "series_link", "series_name"))
   expect_identical(dt$series_name, "S1")
+})
+
+test_that("boc_fx_rates returns an empty table when there are no rates", {
+  httr2::local_mocked_responses(function(req) {
+    httr2::response(200L, headers = "content-type: application/json", body = charToRaw('{"ForeignExchangeRates":[]}'))
+  })
+  actual = boc_fx_rates(start_date = "2030-01-01", end_date = "2030-01-02")
+  expect_data_table(actual, nrows = 0L)
+  expect_names(
+    names(actual),
+    must.include = c("rate", "from_currency", "to_currency")
+  )
+  expect_posixct(actual$exchange_rate_effective_timestamp)
+})
+
+test_that("parse_boc_fx_rates works", {
+  rate = function(id, rate, from) {
+    list(
+      ExchangeRateId = id,
+      Rate = rate,
+      ExchangeRateEffectiveTimestamp = "2026-12-18T00:00:00.000Z",
+      ExchangeRateExpiryTimestamp = "2026-12-18T23:59:59.000Z",
+      ExchangeRateSource = "CBSA",
+      FromCurrency = list(Value = from),
+      FromCurrencyCSN = 180L,
+      ToCurrency = list(Value = "CAD"),
+      ToCurrencyCSN = 36L
+    )
+  }
+  json = list(ForeignExchangeRates = list(rate(1L, "1.3795", "USD"), rate(2L, "1.4772", "EUR")))
+  actual = parse_boc_fx_rates(json)
+  expect_identical(actual$rate, c(1.3795, 1.4772))
+  expect_identical(actual$from_currency, c("USD", "EUR"))
+  expect_identical(actual$exchange_rate_expiry_timestamp, as.POSIXct(rep("2026-12-18 23:59:59", 2L), tz = "UTC"))
+  expect_identical(lapply(actual, class), lapply(parse_boc_fx_rates(list()), class))
 })

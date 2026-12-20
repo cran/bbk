@@ -11,18 +11,16 @@ ecb_metadata(type, agency = NULL, id = NULL)
 }
 \arguments{
 \item{type}{(\code{character(1)})\cr
-The type of metadata to query. One of: \code{"datastructure"}, \code{"dataflow"}, \code{"codelist"}, or
-\code{"concept"}.}
+The type of metadata to query. One of: \code{"datastructure"}, \code{"dataflow"}, \code{"codelist"}, or \code{"concept"}.}
 
-\item{agency}{(\code{NULL} | \code{character(1)})\cr
+\item{agency}{(\code{character(1)} | \code{NULL})\cr
 The id of the agency to query. Default \code{NULL}.}
 
-\item{id}{(\code{NULL} | \code{character(1)})\cr
+\item{id}{(\code{character(1)} | \code{NULL})\cr
 The id of the resource to query. Default \code{NULL}.}
 }
 \value{
-A \code{\link[data.table:data.table]{data.table::data.table()}} with the requested metadata.
-The columns are:
+A \code{\link[data.table:data.table]{data.table::data.table()}} with the requested metadata. The columns are:
 \item{agency}{The agency of the metadata}
 \item{id}{The id of the metadata}
 \item{name}{The name of the metadata}
@@ -46,6 +44,8 @@ Other metadata:
 \code{\link[=bbk_dimension]{bbk_dimension()}},
 \code{\link[=bbk_metadata]{bbk_metadata()}},
 \code{\link[=bcb_currencies]{bcb_currencies()}},
+\code{\link[=bcra_currencies]{bcra_currencies()}},
+\code{\link[=bcra_series]{bcra_series()}},
 \code{\link[=bdf_dimension]{bdf_dimension()}},
 \code{\link[=bdp_dataset]{bdp_dataset()}},
 \code{\link[=bdp_dimension]{bdp_dimension()}},
@@ -70,6 +70,7 @@ Other metadata:
 \code{\link[=onb_hierarchy]{onb_hierarchy()}},
 \code{\link[=onb_metadata]{onb_metadata()}},
 \code{\link[=onb_toc]{onb_toc()}},
+\code{\link[=sarb_releases]{sarb_releases()}},
 \code{\link[=snb_dimension]{snb_dimension()}},
 \code{\link[=snb_metadata]{snb_metadata()}},
 \code{\link[=snb_toc]{snb_toc()}},

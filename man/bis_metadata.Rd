@@ -11,10 +11,9 @@ bis_metadata(type, id = NULL)
 }
 \arguments{
 \item{type}{(\code{character(1)})\cr
-The type of metadata to query.
-One of: \code{"datastructure"}, \code{"dataflow"}, \code{"codelist"}, or \code{"concept"}.}
+The type of metadata to query. One of: \code{"datastructure"}, \code{"dataflow"}, \code{"codelist"}, or \code{"concept"}.}
 
-\item{id}{(\code{NULL} | \code{character(1)})\cr
+\item{id}{(\code{character(1)} | \code{NULL})\cr
 The id to query. Default \code{NULL}.}
 }
 \value{
@@ -38,6 +37,8 @@ Other metadata:
 \code{\link[=bbk_dimension]{bbk_dimension()}},
 \code{\link[=bbk_metadata]{bbk_metadata()}},
 \code{\link[=bcb_currencies]{bcb_currencies()}},
+\code{\link[=bcra_currencies]{bcra_currencies()}},
+\code{\link[=bcra_series]{bcra_series()}},
 \code{\link[=bdf_dimension]{bdf_dimension()}},
 \code{\link[=bdp_dataset]{bdp_dataset()}},
 \code{\link[=bdp_dimension]{bdp_dimension()}},
@@ -62,6 +63,7 @@ Other metadata:
 \code{\link[=onb_hierarchy]{onb_hierarchy()}},
 \code{\link[=onb_metadata]{onb_metadata()}},
 \code{\link[=onb_toc]{onb_toc()}},
+\code{\link[=sarb_releases]{sarb_releases()}},
 \code{\link[=snb_dimension]{snb_dimension()}},
 \code{\link[=snb_metadata]{snb_metadata()}},
 \code{\link[=snb_toc]{snb_toc()}},

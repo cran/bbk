@@ -10,17 +10,17 @@
 cnb_czeonia(date = NULL, year = NULL)
 }
 \arguments{
-\item{date}{(\code{NULL} | \code{character(1)} | \code{Date(1)})\cr
-The date to query. If \code{NULL}, the latest available rates are returned. Mutually exclusive with
-\code{year}. Default \code{NULL}.}
+\item{date}{(\code{character(1)} | \code{Date(1)} | \code{NULL})\cr
+The date to query. If \code{NULL}, the latest available rates are returned. Mutually exclusive with \code{year}.
+Default \code{NULL}.}
 
-\item{year}{(\code{NULL} | \code{integer(1)})\cr
-A calendar year, returning rates for every working day of that year. Mutually exclusive with
-\code{date}. Default \code{NULL}.}
+\item{year}{(\code{integer(1)} | \code{NULL})\cr
+A calendar year, returning rates for every working day of that year. Mutually exclusive with \code{date}.
+Default \code{NULL}.}
 }
 \value{
-A \code{\link[data.table:data.table]{data.table::data.table()}} with the requested rates. The \code{czeonia} column holds the
-rate in percent and \code{volume} the trading volume in millions of Czech koruna.
+A \code{\link[data.table:data.table]{data.table::data.table()}} with the requested rates. The \code{czeonia} column holds the rate in percent and
+\code{volume} the trading volume in millions of Czech koruna.
 }
 \description{
 Retrieve the Czech Overnight Index Average (CZEONIA) reference rate from the CNB API.
@@ -47,6 +47,8 @@ Other data:
 \code{\link[=bcb_inflation]{bcb_inflation()}},
 \code{\link[=bcb_selic]{bcb_selic()}},
 \code{\link[=bcb_top5]{bcb_top5()}},
+\code{\link[=bcra_data]{bcra_data()}},
+\code{\link[=bcra_fx_rates]{bcra_fx_rates()}},
 \code{\link[=bde_data]{bde_data()}},
 \code{\link[=bde_latest]{bde_latest()}},
 \code{\link[=bdf_codelist]{bdf_codelist()}},
@@ -59,17 +61,30 @@ Other data:
 \code{\link[=boi_data]{boi_data()}},
 \code{\link[=boj_data]{boj_data()}},
 \code{\link[=cnb_data]{cnb_data()}},
+\code{\link[=cnb_fx_averages]{cnb_fx_averages()}},
+\code{\link[=cnb_fx_forwards]{cnb_fx_forwards()}},
 \code{\link[=cnb_fx_other_rates]{cnb_fx_other_rates()}},
 \code{\link[=cnb_fx_rates]{cnb_fx_rates()}},
+\code{\link[=cnb_omo]{cnb_omo()}},
 \code{\link[=cnb_pribor]{cnb_pribor()}},
+\code{\link[=cnb_skd]{cnb_skd()}},
 \code{\link[=ecb_data]{ecb_data()}},
 \code{\link[=nbb_data]{nbb_data()}},
 \code{\link[=nbp_fx_rates]{nbp_fx_rates()}},
 \code{\link[=nbp_gold]{nbp_gold()}},
 \code{\link[=nob_data]{nob_data()}},
+\code{\link[=nyfed_rates]{nyfed_rates()}},
+\code{\link[=nyfed_repo]{nyfed_repo()}},
+\code{\link[=nyfed_soma]{nyfed_soma()}},
 \code{\link[=onb_data]{onb_data()}},
+\code{\link[=sarb_data]{sarb_data()}},
+\code{\link[=sarb_indicators]{sarb_indicators()}},
+\code{\link[=sarb_rates]{sarb_rates()}},
+\code{\link[=sarb_release_data]{sarb_release_data()}},
 \code{\link[=snb_data]{snb_data()}},
 \code{\link[=srb_cross_rates]{srb_cross_rates()}},
-\code{\link[=srb_data]{srb_data()}}
+\code{\link[=srb_data]{srb_data()}},
+\code{\link[=srb_forecasts]{srb_forecasts()}},
+\code{\link[=srb_swestr]{srb_swestr()}}
 }
 \concept{data}

@@ -11,31 +11,28 @@ bcb_top5(type = "annual", indicator = NULL, start_date = NULL, end_date = NULL)
 }
 \arguments{
 \item{type}{(\code{character(1)})\cr
-The forecast horizon. One of \code{"annual"}, \code{"monthly"}, \code{"quarterly"}, or \code{"selic"}. Default
-\code{"annual"}.}
+The forecast horizon. One of \code{"annual"}, \code{"monthly"}, \code{"quarterly"}, or \code{"selic"}. Default \code{"annual"}.}
 
-\item{indicator}{(\code{NULL} | \code{character(1)})\cr
-The economic indicator to filter on (e.g. \code{"IPCA"}, \code{"Selic"}, \code{"Câmbio"}). If \code{NULL}, all
-indicators are returned. Default \code{NULL}.}
-
-\item{start_date}{(\code{NULL} | \code{Date(1)} | \code{character(1)})\cr
-Start of the survey date range (e.g., \code{"2024-01-01"}). If \code{NULL}, no lower bound is applied.
+\item{indicator}{(\code{character(1)} | \code{NULL})\cr
+The economic indicator to filter on (e.g. \code{"IPCA"}, \code{"Selic"}, \code{"Câmbio"}). If \code{NULL}, all indicators are returned.
 Default \code{NULL}.}
 
-\item{end_date}{(\code{NULL} | \code{Date(1)} | \code{character(1)})\cr
-End of the survey date range, in the same format as start_date. If \code{NULL}, no upper bound is
-applied. Default \code{NULL}.}
+\item{start_date}{(\code{Date(1)} | \code{character(1)} | \code{NULL})\cr
+Start of the survey date range (e.g., \code{"2024-01-01"}). If \code{NULL}, no lower bound is applied. Default \code{NULL}.}
+
+\item{end_date}{(\code{Date(1)} | \code{character(1)} | \code{NULL})\cr
+End of the survey date range, in the same format as start_date. If \code{NULL}, no upper bound is applied.
+Default \code{NULL}.}
 }
 \value{
-A \code{\link[data.table:data.table]{data.table::data.table()}} with columns \code{date}, \code{indicator}, \code{type_calc}, \code{reference},
-\code{mean}, \code{median}, \code{sd}, \code{min}, and \code{max}. The \code{type_calc} column holds the ranking horizon
-(\code{"C"} short, \code{"M"} medium, or \code{"L"} long term). For \code{type = "selic"} the \code{reference} column
-holds the COPOM meeting (e.g. \code{"R4/2026"}).
+A \code{\link[data.table:data.table]{data.table::data.table()}} with columns \code{date}, \code{indicator}, \code{type_calc}, \code{reference}, \code{mean}, \code{median},
+\code{sd}, \code{min}, and \code{max}. The \code{type_calc} column holds the ranking horizon (\code{"C"} short, \code{"M"} medium, or \code{"L"} long
+term). For \code{type = "selic"} the \code{reference} column holds the COPOM meeting (e.g. \code{"R4/2026"}).
 }
 \description{
-Retrieve the Top-5 market expectations from the Banco Central do Brasil Focus survey (Relatório
-Focus) via the Olinda API. The Top-5 ranking summarises the forecasts of the institutions with
-the most accurate projections for a given indicator.
+Retrieve the Top-5 market expectations from the Banco Central do Brasil Focus survey (Relatório Focus) via the Olinda
+API. The Top-5 ranking summarises the forecasts of the institutions with the most accurate projections for a given
+indicator.
 }
 \examples{
 \dontshow{if (curl::has_internet()) withAutoprint(\{ # examplesIf}
@@ -58,6 +55,8 @@ Other data:
 \code{\link[=bcb_fx_rates]{bcb_fx_rates()}},
 \code{\link[=bcb_inflation]{bcb_inflation()}},
 \code{\link[=bcb_selic]{bcb_selic()}},
+\code{\link[=bcra_data]{bcra_data()}},
+\code{\link[=bcra_fx_rates]{bcra_fx_rates()}},
 \code{\link[=bde_data]{bde_data()}},
 \code{\link[=bde_latest]{bde_latest()}},
 \code{\link[=bdf_codelist]{bdf_codelist()}},
@@ -71,17 +70,30 @@ Other data:
 \code{\link[=boj_data]{boj_data()}},
 \code{\link[=cnb_czeonia]{cnb_czeonia()}},
 \code{\link[=cnb_data]{cnb_data()}},
+\code{\link[=cnb_fx_averages]{cnb_fx_averages()}},
+\code{\link[=cnb_fx_forwards]{cnb_fx_forwards()}},
 \code{\link[=cnb_fx_other_rates]{cnb_fx_other_rates()}},
 \code{\link[=cnb_fx_rates]{cnb_fx_rates()}},
+\code{\link[=cnb_omo]{cnb_omo()}},
 \code{\link[=cnb_pribor]{cnb_pribor()}},
+\code{\link[=cnb_skd]{cnb_skd()}},
 \code{\link[=ecb_data]{ecb_data()}},
 \code{\link[=nbb_data]{nbb_data()}},
 \code{\link[=nbp_fx_rates]{nbp_fx_rates()}},
 \code{\link[=nbp_gold]{nbp_gold()}},
 \code{\link[=nob_data]{nob_data()}},
+\code{\link[=nyfed_rates]{nyfed_rates()}},
+\code{\link[=nyfed_repo]{nyfed_repo()}},
+\code{\link[=nyfed_soma]{nyfed_soma()}},
 \code{\link[=onb_data]{onb_data()}},
+\code{\link[=sarb_data]{sarb_data()}},
+\code{\link[=sarb_indicators]{sarb_indicators()}},
+\code{\link[=sarb_rates]{sarb_rates()}},
+\code{\link[=sarb_release_data]{sarb_release_data()}},
 \code{\link[=snb_data]{snb_data()}},
 \code{\link[=srb_cross_rates]{srb_cross_rates()}},
-\code{\link[=srb_data]{srb_data()}}
+\code{\link[=srb_data]{srb_data()}},
+\code{\link[=srb_forecasts]{srb_forecasts()}},
+\code{\link[=srb_swestr]{srb_swestr()}}
 }
 \concept{data}

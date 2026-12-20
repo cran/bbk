@@ -3,16 +3,16 @@
 #' Retrieve foreign currency exchange rates from the NBP Web API.
 #'
 #' @param table (`character(1)`)\cr
-#'   Table type: `"a"` (mid rates, major currencies), `"b"` (mid rates, less common currencies),
-#'   or `"c"` (bid/ask rates).
-#' @param code (`NULL` | `character(1)`)\cr
+#'   Table type: `"a"` (mid rates, major currencies), `"b"` (mid rates, less common currencies), or `"c"` (bid/ask
+#'   rates).
+#' @param code (`character(1)` | `NULL`)\cr
 #'   ISO 4217 currency code (e.g. `"usd"`, `"eur"`). If `NULL`, returns all currencies.
-#' @param start_date (`NULL` | `character(1)` | `Date(1)`)\cr
-#'   Start date of the data. If `end_date` is omitted, only `start_date` is returned. The API
-#'   limits the range to 367 days.
-#' @param end_date (`NULL` | `character(1)` | `Date(1)`)\cr
+#' @param start_date (`character(1)` | `Date(1)` | `NULL`)\cr
+#'   Start date of the data. If `end_date` is omitted, only `start_date` is returned.
+#'   The API limits the range to 367 days.
+#' @param end_date (`character(1)` | `Date(1)` | `NULL`)\cr
 #'   End date of the data. Requires `start_date`. If `NULL`, defaults to `start_date`.
-#' @param last_n (`NULL` | `integer(1)`)\cr
+#' @param last_n (`integer(1)` | `NULL`)\cr
 #'   Return only the last `n` quotations.
 #' @returns A [data.table::data.table()] with exchange rates.
 #' @source <https://api.nbp.pl/en.html>
@@ -28,22 +28,9 @@ nbp_fx_rates = function(table, code = NULL, start_date = NULL, end_date = NULL, 
   start_date = assert_dateish(start_date, null.ok = TRUE)
   end_date = assert_dateish(end_date, null.ok = TRUE)
   last_n = assert_count(last_n, positive = TRUE, null.ok = TRUE, coerce = TRUE)
-  assert_exclusive(last_n, start_date)
-  assert_exclusive(last_n, end_date)
-  if (is.null(start_date) && !is.null(end_date)) {
-    stop("`end_date` requires `start_date`.", call. = FALSE)
-  }
-  end_date = end_date %||% start_date
 
   resource = if (is.null(code)) "exchangerates/tables" else "exchangerates/rates"
-  path = nbp_path(
-    resource,
-    table = table,
-    code = code,
-    start_date = start_date %&&% format(start_date),
-    end_date = end_date %&&% format(end_date),
-    last_n = last_n
-  )
+  path = nbp_path(resource, table = table, code = code, start_date = start_date, end_date = end_date, last_n = last_n)
   json = nbp(path)
   parse_nbp_fx_rates(json, table, code)
 }
@@ -52,12 +39,12 @@ nbp_fx_rates = function(table, code = NULL, start_date = NULL, end_date = NULL, 
 #'
 #' Retrieve the price of gold from the NBP Web API.
 #'
-#' @param start_date (`NULL` | `character(1)` | `Date(1)`)\cr
-#'   Start date of the data. If `end_date` is omitted, only `start_date` is returned. The API
-#'   limits the range to 367 days.
-#' @param end_date (`NULL` | `character(1)` | `Date(1)`)\cr
+#' @param start_date (`character(1)` | `Date(1)` | `NULL`)\cr
+#'   Start date of the data. If `end_date` is omitted, only `start_date` is returned.
+#'   The API limits the range to 367 days.
+#' @param end_date (`character(1)` | `Date(1)` | `NULL`)\cr
 #'   End date of the data. Requires `start_date`. If `NULL`, defaults to `start_date`.
-#' @param last_n (`NULL` | `integer(1)`)\cr
+#' @param last_n (`integer(1)` | `NULL`)\cr
 #'   Return only the last `n` quotations.
 #' @returns A [data.table::data.table()] with gold prices.
 #' @source <https://api.nbp.pl/en.html>
@@ -71,17 +58,11 @@ nbp_gold = function(start_date = NULL, end_date = NULL, last_n = NULL) {
   start_date = assert_dateish(start_date, null.ok = TRUE)
   end_date = assert_dateish(end_date, null.ok = TRUE)
   last_n = assert_count(last_n, positive = TRUE, null.ok = TRUE, coerce = TRUE)
-  assert_exclusive(last_n, start_date)
-  assert_exclusive(last_n, end_date)
-  if (is.null(start_date) && !is.null(end_date)) {
-    stop("`end_date` requires `start_date`.", call. = FALSE)
-  }
-  end_date = end_date %||% start_date
 
   path = nbp_path(
     "cenyzlota",
-    start_date = start_date %&&% format(start_date),
-    end_date = end_date %&&% format(end_date),
+    start_date = start_date,
+    end_date = end_date,
     last_n = last_n
   )
   json = nbp(path)
@@ -95,12 +76,10 @@ parse_nbp_fx_rates = function(json, table, code) {
 }
 
 parse_nbp_tables = function(json) {
-  first = json[[1L]]
-  tables = if (is.null(first$table)) list(json) else json # nolint
-  rbindlist(map(tables, function(tbl) {
+  map_dtr(json, function(tbl) {
     dt = rbindlist(tbl$rates)
-    dt[, "date" := as.Date(tbl$effectiveDate)]
-  }))
+    dt[, let(date = as.Date(tbl$effectiveDate))]
+  })
 }
 
 parse_nbp_currency = function(json) {
@@ -124,11 +103,16 @@ nbp_path = function(
   end_date = NULL,
   last_n = NULL
 ) {
+  assert_exclusive(last_n, start_date)
+  assert_exclusive(last_n, end_date)
+  if (is.null(start_date) && !is.null(end_date)) {
+    stop("`end_date` requires `start_date`.", call. = FALSE)
+  }
   parts = c(resource, table, code)
   if (!is.null(last_n)) {
     parts = c(parts, "last", last_n)
-  } else if (!is.null(start_date) && !is.null(end_date)) {
-    parts = c(parts, start_date, end_date)
+  } else if (!is.null(start_date)) {
+    parts = c(parts, format(start_date), format(end_date %||% start_date))
   }
   paste(parts, collapse = "/")
 }
@@ -143,5 +127,7 @@ nbp = function(path) {
 }
 
 nbp_error_body = function(resp) {
-  resp_body_string(resp, "UTF-8")
+  if (resp_has_body(resp)) {
+    resp_body_string(resp, "UTF-8")
+  }
 }

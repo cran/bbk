@@ -2,22 +2,21 @@
 #'
 #' Retrieve time series data from the Banco de México Sistema de Información Económica (SIE) API.
 #'
-#' The SIE API requires a free access token. Request one at
-#' <https://www.banxico.org.mx/SieAPIRest/service/v1/token> and supply it via the `api_key`
-#' argument or the `BANXICO_KEY` environment variable.
+#' The SIE API requires a free access token. Request one at <https://www.banxico.org.mx/SieAPIRest/service/v1/token> and
+#' supply it via the `api_key` argument or the `BANXICO_KEY` environment variable.
 #'
-#' Supply both `start_date` and `end_date` to restrict the period, or neither to return the
-#' complete history of each series. Supplying only one is an error.
+#' Supply both `start_date` and `end_date` to restrict the period, or neither to return the complete history of each
+#' series. Supplying only one is an error.
 #'
 #' @param series (`character()`)\cr
 #'   Up to 20 SIE series codes to query (e.g., `"SF43718"` for the FIX peso/US dollar exchange rate).
 #'   Series codes can be found on the SIE website.
-#' @param start_date (`NULL` | `Date(1)` | `character(1)`)\cr
-#'   Start date of the data (e.g., `"2024-01-01"`). Must be paired with `end_date`. If both are
-#'   `NULL`, the full history is returned. Default `NULL`.
-#' @param end_date (`NULL` | `Date(1)` | `character(1)`)\cr
-#'   End date of the data, in the same format as start_date. Must be paired with `start_date`. If
-#'   both are `NULL`, the full history is returned. Default `NULL`.
+#' @param start_date (`Date(1)` | `character(1)` | `NULL`)\cr
+#'   Start date of the data (e.g., `"2024-01-01"`). Must be paired with `end_date`.
+#'   If both are `NULL`, the full history is returned. Default `NULL`.
+#' @param end_date (`Date(1)` | `character(1)` | `NULL`)\cr
+#'   End date of the data, in the same format as start_date. Must be paired with `start_date`.
+#'   If both are `NULL`, the full history is returned. Default `NULL`.
 #' @param api_key (`character(1)`)\cr
 #'   The SIE API token. Defaults to the `BANXICO_KEY` environment variable.
 #' @returns A [data.table::data.table()] with columns `date`, `key`, and `value`.
@@ -50,34 +49,12 @@ banxico_data = function(series, start_date = NULL, end_date = NULL, api_key = ba
   parse_banxico_data(json)
 }
 
-parse_banxico_data = function(json) {
-  series = json$bmx$series
-  empty = as.data.table(list(date = as.Date(character()), key = character(), value = numeric()))
-  if (length(series) == 0L) {
-    return(empty[])
-  }
-  dt = rbindlist(map(series, function(s) {
-    datos = s$datos
-    if (length(datos) == 0L) {
-      return(empty)
-    }
-    as.data.table(list(
-      date = as.Date(map_chr(datos, "fecha"), "%d/%m/%Y"),
-      key = s$idSerie,
-      value = banxico_as_numeric(map_chr(datos, "dato"))
-    ))
-  }))
-  setcolorder(dt, c("date", "key", "value"))
-  dt[]
-}
-
 #' Fetch Banco de México (Banxico) metadata
 #'
 #' Retrieve series metadata from the Banco de México Sistema de Información Económica (SIE) API.
 #'
 #' @inheritParams banxico_data
-#' @returns A [data.table::data.table()] with columns `id`, `title`, `freq`, `unit`, `start`, and
-#'   `end`.
+#' @returns A [data.table::data.table()] with columns `id`, `title`, `freq`, `unit`, `start`, and `end`.
 #' @source <https://www.banxico.org.mx/SieAPIRest/service/v1/>
 #' @family metadata
 #' @export
@@ -94,25 +71,39 @@ banxico_metadata = function(series, api_key = banxico_key()) {
   parse_banxico_metadata(json)
 }
 
+parse_banxico_data = function(json) {
+  series = json$bmx$series
+  empty = as.data.table(list(date = as.Date(character()), key = character(), value = numeric()))
+  if (length(series) == 0L) {
+    return(empty)
+  }
+  map_dtr(series, function(s) {
+    datos = s$datos
+    if (length(datos) == 0L) {
+      return(empty)
+    }
+    as.data.table(list(
+      date = as.Date(map_chr(datos, "fecha"), "%d/%m/%Y"),
+      key = s$idSerie,
+      value = banxico_as_numeric(map_chr(datos, "dato"))
+    ))
+  })
+}
+
+banxico_as_numeric = function(x) {
+  x[x == "N/E"] = NA_character_
+  as.numeric(gsub(",", "", x, fixed = TRUE))
+}
+
 parse_banxico_metadata = function(json) {
   series = json$bmx$series
-  if (length(series) == 0L) {
-    return(data.table(
-      id = character(),
-      title = character(),
-      freq = character(),
-      unit = character(),
-      start = as.Date(character()),
-      end = as.Date(character())
-    ))
-  }
   data.table(
     id = map_chr(series, "idSerie"),
     title = trimws(gsub("\\s+", " ", map_chr(series, "titulo"))),
-    freq = banxico_freq(map_chr(series, \(x) x$periodicidad %||% NA_character_)),
-    unit = map_chr(series, \(x) x$unidad %||% NA_character_),
-    start = as.Date(map_chr(series, \(x) x$fechaInicio %||% NA_character_), "%d/%m/%Y"),
-    end = as.Date(map_chr(series, \(x) x$fechaFin %||% NA_character_), "%d/%m/%Y")
+    freq = banxico_freq(pluck_chr(series, "periodicidad")),
+    unit = pluck_chr(series, "unidad"),
+    start = as.Date(pluck_chr(series, "fechaInicio"), "%d/%m/%Y"),
+    end = as.Date(pluck_chr(series, "fechaFin"), "%d/%m/%Y")
   )
 }
 
@@ -127,20 +118,14 @@ banxico_freq = function(x) {
     Semestral = "semi-annual",
     Anual = "annual"
   )
-  out = unname(freq[x])
-  out[is.na(out)] = x[is.na(out)]
-  out
-}
-
-banxico_as_numeric = function(x) {
-  x[x == "N/E"] = NA_character_
-  as.numeric(gsub(",", "", x, fixed = TRUE))
+  fcoalesce(unname(freq[x]), x)
 }
 
 banxico = function(resource, ..., api_key = banxico_key()) {
   base_request("https://www.banxico.org.mx/SieAPIRest/service/v1") |>
     req_url_path_append(resource) |>
-    req_headers(`Bmx-Token` = api_key, Accept = "application/json") |>
+    req_headers(Accept = "application/json") |>
+    req_headers_redacted(`Bmx-Token` = api_key) |>
     req_url_query(...) |>
     req_error(body = banxico_error_body) |>
     req_perform() |>
@@ -152,7 +137,7 @@ banxico_key = function() {
 }
 
 banxico_error_body = function(resp) {
-  if (identical(resp_content_type(resp), "application/json")) {
+  if (resp_is_json(resp)) {
     error = resp_body_json(resp)$error
     error$detalle %||% error$detail %||% error$mensaje
   }

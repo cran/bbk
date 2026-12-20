@@ -4,9 +4,9 @@
 #'
 #' @param flow (`character(1)`)\cr
 #'   Flow to query.
-#' @param key (`NULL` | `character()`)\cr
+#' @param key (`character()` | `NULL`)\cr
 #'   The series keys to query.
-#' @param start_period (`NULL` | `character(1)` | `integer(1)`)\cr
+#' @param start_period (`character(1)` | `integer(1)` | `NULL`)\cr
 #'   Start date of the data. Supported formats:
 #'   * YYYY for annual data (e.g., `2019`)
 #'   * YYYY-S\[1-2\] for semi-annual data (e.g., `"2019-S1"`)
@@ -15,21 +15,19 @@
 #'   * YYYY-W\[01-53\] for weekly data (e.g., `"2019-W01"`)
 #'   * YYYY-MM-DD for daily and business data (e.g., `"2019-01-01"`)
 #'
-#'   If `NULL`, no start date restriction is applied (data retrieved from the earliest available
-#'   date). Default `NULL`.
-#' @param end_period (`NULL` | `character(1)` | `integer(1)`)\cr
-#'   End date of the data, in the same format as start_period. If `NULL`, no end date restriction is
-#'   applied (data retrieved up to the most recent available date). Default `NULL`.
-#' @param first_n (`NULL` | `numeric(1)`)\cr
-#'   Number of observations to retrieve from the start of the series. If `NULL`, no restriction is
-#'   applied. Default `NULL`.
-#' @param last_n (`NULL` | `numeric(1)`)\cr
-#'   Number of observations to retrieve from the end of the series. If `NULL`, no restriction is
-#'   applied. Default `NULL`.
-#' @param updated_after (`NULL` | `character(1)` | `Date(1)` | `POSIXct(1)`)\cr
-#'   Retrieve only observations updated after the given timestamp (e.g.,
-#'   `"2024-06-01T00:00:00"`). Useful for incremental retrieval. If `NULL`, no restriction is
-#'   applied. Default `NULL`.
+#'   If `NULL`, no start date restriction is applied (data retrieved from the earliest available date). Default `NULL`.
+#' @param end_period (`character(1)` | `integer(1)` | `NULL`)\cr
+#'   End date of the data, in the same format as start_period. If `NULL`, no end date restriction is applied (data
+#'   retrieved up to the most recent available date). Default `NULL`.
+#' @param first_n (`numeric(1)` | `NULL`)\cr
+#'   Number of observations to retrieve from the start of the series. If `NULL`, no restriction is applied.
+#'   Default `NULL`.
+#' @param last_n (`numeric(1)` | `NULL`)\cr
+#'   Number of observations to retrieve from the end of the series. If `NULL`, no restriction is applied.
+#'   Default `NULL`.
+#' @param updated_after (`character(1)` | `Date(1)` | `POSIXct(1)` | `NULL`)\cr
+#'   Retrieve only observations updated after the given timestamp (e.g., `"2024-06-01T00:00:00"`).
+#'   Useful for incremental retrieval. If `NULL`, no restriction is applied. Default `NULL`.
 #' @returns A [data.table::data.table()] with the requested data.
 #' @source <https://data.ecb.europa.eu/help/api/data>
 #' @family data
@@ -62,7 +60,7 @@ ecb_data = function(
   resource = sdmx_data_resource(flow, key, default_key = "all")
   xml = ecb(
     resource = resource,
-    accept = "application/vnd.sdmx.genericdata+xml;version=2.1",
+    accept = sdmx_generic_data,
     startPeriod = start_period,
     endPeriod = end_period,
     firstNObservations = first_n,
@@ -72,19 +70,64 @@ ecb_data = function(
   parse_ecb_data(xml)
 }
 
+#' Fetch Euro foreign exchange reference rates
+#'
+#' Fetch the latest or historical Euro foreign exchange reference rates from the European Central Bank (ECB).
+#'
+#' @details
+#' Note you can achieve the same by calling the [ecb_data()] function with the right parameters for each currency.
+#'
+#' The reference rates are usually updated at around 16:00 CET every working day, except on [TARGET closing
+#' days](https://www.ecb.europa.eu/ecb/contacts/working-hours/html/index.en.html).
+#'
+#' They are based on the daily concertation procedure between central banks across Europe, which normally takes place
+#' around 14:10 CET. The reference rates are published for information purposes only.
+#' Using the rates for transaction purposes is strongly discouraged.
+#'
+#' @param x (`character(1)`)\cr
+#'   One of `"latest"` or `"history"`. Default `"latest"`.
+#' @returns A [data.table::data.table()] with the exchange rates.
+#' @source <https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html>
+#' @export
+#' @examplesIf curl::has_internet()
+#' \donttest{
+#' ecb_fx_rates()
+#' }
+ecb_fx_rates = function(x = "latest") {
+  assert_choice(x, c("latest", "history"))
+  url = switch(
+    x,
+    latest = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref.zip",
+    history = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip"
+  )
+  tf = tempfile()
+  on.exit(unlink(tf), add = TRUE)
+  curl::curl_download(url, tf)
+  dt = fread(file = tf, sep = ",", na.strings = c("NA", "N/A"))
+  Date = NULL
+  dt[, let(Date = parse_ecb_fx_date(Date))]
+  dt[, names(.SD) := map(.SD, as.numeric), .SDcols = !"Date"]
+  dt = dt |>
+    melt(id.vars = "Date", variable.name = "currency", value.name = "rate", na.rm = TRUE, variable.factor = FALSE) |>
+    setnames(tolower)
+  dt[]
+}
+
+#' @rdname ecb_fx_rates
+#' @export
+ecb_euro_rates = ecb_fx_rates
+
 #' Fetch European Central Bank (ECB) metadata
 #'
 #' Retrieve metadata from the ECB time series database via the SDMX Web Service.
 #'
 #' @param type (`character(1)`)\cr
-#'   The type of metadata to query. One of: `"datastructure"`, `"dataflow"`, `"codelist"`, or
-#'   `"concept"`.
-#' @param agency (`NULL` | `character(1)`)\cr
+#'   The type of metadata to query. One of: `"datastructure"`, `"dataflow"`, `"codelist"`, or `"concept"`.
+#' @param agency (`character(1)` | `NULL`)\cr
 #'   The id of the agency to query. Default `NULL`.
-#' @param id (`NULL` | `character(1)`)\cr
+#' @param id (`character(1)` | `NULL`)\cr
 #'   The id of the resource to query. Default `NULL`.
-#' @returns A [data.table::data.table()] with the requested metadata.
-#' The columns are:
+#' @returns A [data.table::data.table()] with the requested metadata. The columns are:
 #'   \item{agency}{The agency of the metadata}
 #'   \item{id}{The id of the metadata}
 #'   \item{name}{The name of the metadata}
@@ -128,89 +171,57 @@ ecb_dimension = function(id) {
   sdmx_dimension(xml)
 }
 
+parse_ecb_data = function(xml) {
+  ns = xml2::xml_ns(xml)
+  series = xml2::xml_find_all(xml, ".//generic:Series", ns)
+  dt = map_dtr(
+    series,
+    function(x) {
+      series_key = sdmx_values(x, "SeriesKey", ns)
+      attrs = sdmx_values(x, "Attributes", ns)
+      names(attrs) = replace(names(attrs), names(attrs) == "title_compl", "description")
+      data = c(series_key, attrs)
+      data$key = paste(series_key, collapse = ".")
+      data$freq = sdmx_freq(data$freq)
+      data[c("date", "value")] = sdmx_obs(x, data$freq, ns)
+      as.data.table(data)
+    },
+    .fill = TRUE
+  )
+  setcolorder(dt, col_order, skip_absent = TRUE)
+  dt[]
+}
+
+parse_ecb_fx_date = function(x) {
+  if (all(grepl("^\\d{4}-\\d{2}-\\d{2}$", x))) {
+    return(as.Date(x))
+  }
+  with_time_locale("C", as.Date(x, "%d %B %Y"))
+}
+
 fetch_ecb_metadata = function(resource, xpath, agency = NULL, id = NULL) {
   assert_string(agency, min.chars = 1L, null.ok = TRUE)
   assert_string(id, min.chars = 1L, null.ok = TRUE)
 
-  agency = if (!is.null(agency)) toupper(agency) else "all"
-  id = if (!is.null(id)) toupper(id) else "all"
+  agency = if (is.null(agency)) "all" else toupper(agency)
+  id = if (is.null(id)) "all" else toupper(id)
   resource = paste(resource, agency, id, sep = "/")
   xml = ecb(resource)
   entries = xml2::xml_find_all(xml, xpath)
   parse_ecb_metadata(entries)
 }
 
-parse_ecb_data = function(xml) {
-  series = xml2::xml_find_all(xml, ".//generic:Series")
-  res = map(series, function(x) {
-    series_key = x |>
-      xml2::xml_find_first(".//generic:SeriesKey") |>
-      xml2::xml_children()
-    nms = series_key |>
-      xml2::xml_attr("id") |>
-      tolower()
-    series_key = series_key |>
-      xml2::xml_attr("value") |>
-      setNames(nms) |>
-      as.list()
-
-    attrs = x |>
-      xml2::xml_find_first("./generic:Attributes") |>
-      xml2::xml_children()
-    nms = attrs |>
-      xml2::xml_attr("id") |>
-      tolower()
-    nms = replace(nms, nms == "title_compl", "description")
-    attrs = attrs |>
-      xml2::xml_attr("value") |>
-      setNames(nms) |>
-      as.list()
-
-    data = c(series_key, attrs)
-    data$key = paste(series_key, collapse = ".")
-    data$freq = sdmx_freq(data$freq)
-
-    entries = xml2::xml_find_all(x, ".//generic:Obs[generic:ObsValue]")
-    data$date = entries |>
-      xml2::xml_find_all(".//generic:ObsDimension") |>
-      xml2::xml_attr("value") |>
-      parse_date(data$freq)
-
-    data$value = entries |>
-      xml2::xml_find_all(".//generic:ObsValue") |>
-      xml2::xml_attr("value") |>
-      as.numeric()
-
-    as.data.table(data)
-  })
-  res = res |>
-    rbindlist(fill = TRUE) |>
-    setcolorder(col_order, skip_absent = TRUE)
-  res[]
-}
-
 parse_ecb_metadata = function(entries) {
-  agency = NULL
-  dt = entries |>
-    map(function(node) {
-      dt = sdmx_metadata(list(node))
-      dt[, agency := xml2::xml_attr(node, "agencyID")]
-    }) |>
-    rbindlist() |>
-    setcolorder(c("agency", "id", "name"))
+  dt = sdmx_metadata(entries)
+  dt[, let(agency = xml2::xml_attr(entries, "agencyID"))]
+  setcolorder(dt, c("agency", "id", "name"))
   dt[]
 }
 
-ecb_error_body = function(resp) {
-  sdmx_error_body(resp, docs = "See docs at <https://data.ecb.europa.eu/help/api/status-codes>")
+ecb = function(resource, ..., accept = NULL) {
+  sdmx_request("https://data-api.ecb.europa.eu/service/", resource, ..., accept = accept, error_body = ecb_error_body)
 }
 
-ecb = function(resource, ..., accept = NULL) {
-  sdmx_request(
-    "https://data-api.ecb.europa.eu/service/",
-    resource,
-    ecb_error_body,
-    ...,
-    accept = accept
-  )
+ecb_error_body = function(resp) {
+  c(sdmx_error_body(resp), "See docs at <https://data.ecb.europa.eu/help/api/status-codes>")
 }

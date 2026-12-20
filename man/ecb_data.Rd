@@ -21,10 +21,10 @@ ecb_data(
 \item{flow}{(\code{character(1)})\cr
 Flow to query.}
 
-\item{key}{(\code{NULL} | \code{character()})\cr
+\item{key}{(\code{character()} | \code{NULL})\cr
 The series keys to query.}
 
-\item{start_period}{(\code{NULL} | \code{character(1)} | \code{integer(1)})\cr
+\item{start_period}{(\code{character(1)} | \code{integer(1)} | \code{NULL})\cr
 Start date of the data. Supported formats:
 \itemize{
 \item YYYY for annual data (e.g., \code{2019})
@@ -35,25 +35,23 @@ Start date of the data. Supported formats:
 \item YYYY-MM-DD for daily and business data (e.g., \code{"2019-01-01"})
 }
 
-If \code{NULL}, no start date restriction is applied (data retrieved from the earliest available
-date). Default \code{NULL}.}
+If \code{NULL}, no start date restriction is applied (data retrieved from the earliest available date). Default \code{NULL}.}
 
-\item{end_period}{(\code{NULL} | \code{character(1)} | \code{integer(1)})\cr
-End date of the data, in the same format as start_period. If \code{NULL}, no end date restriction is
-applied (data retrieved up to the most recent available date). Default \code{NULL}.}
+\item{end_period}{(\code{character(1)} | \code{integer(1)} | \code{NULL})\cr
+End date of the data, in the same format as start_period. If \code{NULL}, no end date restriction is applied (data
+retrieved up to the most recent available date). Default \code{NULL}.}
 
-\item{first_n}{(\code{NULL} | \code{numeric(1)})\cr
-Number of observations to retrieve from the start of the series. If \code{NULL}, no restriction is
-applied. Default \code{NULL}.}
+\item{first_n}{(\code{numeric(1)} | \code{NULL})\cr
+Number of observations to retrieve from the start of the series. If \code{NULL}, no restriction is applied.
+Default \code{NULL}.}
 
-\item{last_n}{(\code{NULL} | \code{numeric(1)})\cr
-Number of observations to retrieve from the end of the series. If \code{NULL}, no restriction is
-applied. Default \code{NULL}.}
+\item{last_n}{(\code{numeric(1)} | \code{NULL})\cr
+Number of observations to retrieve from the end of the series. If \code{NULL}, no restriction is applied.
+Default \code{NULL}.}
 
-\item{updated_after}{(\code{NULL} | \code{character(1)} | \code{Date(1)} | \code{POSIXct(1)})\cr
-Retrieve only observations updated after the given timestamp (e.g.,
-\code{"2024-06-01T00:00:00"}). Useful for incremental retrieval. If \code{NULL}, no restriction is
-applied. Default \code{NULL}.}
+\item{updated_after}{(\code{character(1)} | \code{Date(1)} | \code{POSIXct(1)} | \code{NULL})\cr
+Retrieve only observations updated after the given timestamp (e.g., \code{"2024-06-01T00:00:00"}).
+Useful for incremental retrieval. If \code{NULL}, no restriction is applied. Default \code{NULL}.}
 }
 \value{
 A \code{\link[data.table:data.table]{data.table::data.table()}} with the requested data.
@@ -83,6 +81,8 @@ Other data:
 \code{\link[=bcb_inflation]{bcb_inflation()}},
 \code{\link[=bcb_selic]{bcb_selic()}},
 \code{\link[=bcb_top5]{bcb_top5()}},
+\code{\link[=bcra_data]{bcra_data()}},
+\code{\link[=bcra_fx_rates]{bcra_fx_rates()}},
 \code{\link[=bde_data]{bde_data()}},
 \code{\link[=bde_latest]{bde_latest()}},
 \code{\link[=bdf_codelist]{bdf_codelist()}},
@@ -96,16 +96,29 @@ Other data:
 \code{\link[=boj_data]{boj_data()}},
 \code{\link[=cnb_czeonia]{cnb_czeonia()}},
 \code{\link[=cnb_data]{cnb_data()}},
+\code{\link[=cnb_fx_averages]{cnb_fx_averages()}},
+\code{\link[=cnb_fx_forwards]{cnb_fx_forwards()}},
 \code{\link[=cnb_fx_other_rates]{cnb_fx_other_rates()}},
 \code{\link[=cnb_fx_rates]{cnb_fx_rates()}},
+\code{\link[=cnb_omo]{cnb_omo()}},
 \code{\link[=cnb_pribor]{cnb_pribor()}},
+\code{\link[=cnb_skd]{cnb_skd()}},
 \code{\link[=nbb_data]{nbb_data()}},
 \code{\link[=nbp_fx_rates]{nbp_fx_rates()}},
 \code{\link[=nbp_gold]{nbp_gold()}},
 \code{\link[=nob_data]{nob_data()}},
+\code{\link[=nyfed_rates]{nyfed_rates()}},
+\code{\link[=nyfed_repo]{nyfed_repo()}},
+\code{\link[=nyfed_soma]{nyfed_soma()}},
 \code{\link[=onb_data]{onb_data()}},
+\code{\link[=sarb_data]{sarb_data()}},
+\code{\link[=sarb_indicators]{sarb_indicators()}},
+\code{\link[=sarb_rates]{sarb_rates()}},
+\code{\link[=sarb_release_data]{sarb_release_data()}},
 \code{\link[=snb_data]{snb_data()}},
 \code{\link[=srb_cross_rates]{srb_cross_rates()}},
-\code{\link[=srb_data]{srb_data()}}
+\code{\link[=srb_data]{srb_data()}},
+\code{\link[=srb_forecasts]{srb_forecasts()}},
+\code{\link[=srb_swestr]{srb_swestr()}}
 }
 \concept{data}

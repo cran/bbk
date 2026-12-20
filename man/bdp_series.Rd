@@ -17,12 +17,11 @@ One or more series IDs to look up.}
 Language for labels, either \code{"en"} or \code{"pt"}.}
 }
 \value{
-A \code{\link[data.table:data.table]{data.table::data.table()}} with series metadata including \code{domain_id} and
-\code{dataset_id}.
+A \code{\link[data.table:data.table]{data.table::data.table()}} with series metadata including \code{domain_id} and \code{dataset_id}.
 }
 \description{
-Retrieve metadata for one or more series from the BPstat API. This is useful to discover the
-\code{domain_id} and \code{dataset_id} needed for \code{\link[=bdp_data]{bdp_data()}}.
+Retrieve metadata for one or more series from the BPstat API. This is useful to discover the \code{domain_id} and
+\code{dataset_id} needed for \code{\link[=bdp_data]{bdp_data()}}.
 }
 \examples{
 \dontshow{if (curl::has_internet()) withAutoprint(\{ # examplesIf}
@@ -37,6 +36,8 @@ Other metadata:
 \code{\link[=bbk_dimension]{bbk_dimension()}},
 \code{\link[=bbk_metadata]{bbk_metadata()}},
 \code{\link[=bcb_currencies]{bcb_currencies()}},
+\code{\link[=bcra_currencies]{bcra_currencies()}},
+\code{\link[=bcra_series]{bcra_series()}},
 \code{\link[=bdf_dimension]{bdf_dimension()}},
 \code{\link[=bdp_dataset]{bdp_dataset()}},
 \code{\link[=bdp_dimension]{bdp_dimension()}},
@@ -61,6 +62,7 @@ Other metadata:
 \code{\link[=onb_hierarchy]{onb_hierarchy()}},
 \code{\link[=onb_metadata]{onb_metadata()}},
 \code{\link[=onb_toc]{onb_toc()}},
+\code{\link[=sarb_releases]{sarb_releases()}},
 \code{\link[=snb_dimension]{snb_dimension()}},
 \code{\link[=snb_metadata]{snb_metadata()}},
 \code{\link[=snb_toc]{snb_toc()}},

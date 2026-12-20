@@ -1,20 +1,18 @@
 #' Fetch Banco Central do Brasil (BCB) data
 #'
-#' Retrieve time series data from the Banco Central do Brasil SGS (Sistema Gerenciador de Séries
-#' Temporais) API.
+#' Retrieve time series data from the Banco Central do Brasil SGS (Sistema Gerenciador de Séries Temporais) API.
 #'
-#' Daily series require a date range and the API limits the query window to at most 10 years; supply
-#' `start_date` (and optionally `end_date`) when querying such series.
+#' Daily series require a date range and the API limits the query window to at most 10 years; supply `start_date` (and
+#' optionally `end_date`) when querying such series.
 #'
 #' @param series (`integer(1)`)\cr
-#'   The SGS series code to query (e.g., `1` for the USD/BRL exchange rate). Series codes can be
-#'   found on the SGS website.
-#' @param start_date (`NULL` | `Date(1)` | `character(1)`)\cr
-#'   Start date of the data (e.g., `"2024-01-01"`). If `NULL`, all available data is returned.
-#'   Default `NULL`.
-#' @param end_date (`NULL` | `Date(1)` | `character(1)`)\cr
-#'   End date of the data, in the same format as start_date. If `NULL`, data up to the latest
-#'   available date is returned. Default `NULL`.
+#'   The SGS series code to query (e.g., `1` for the USD/BRL exchange rate).
+#'   Series codes can be found on the SGS website.
+#' @param start_date (`Date(1)` | `character(1)` | `NULL`)\cr
+#'   Start date of the data (e.g., `"2024-01-01"`). If `NULL`, all available data is returned. Default `NULL`.
+#' @param end_date (`Date(1)` | `character(1)` | `NULL`)\cr
+#'   End date of the data, in the same format as start_date. If `NULL`, data up to the latest available date is
+#'   returned. Default `NULL`.
 #' @returns A [data.table::data.table()] with the requested data.
 #' @source <https://dadosabertos.bcb.gov.br/>
 #' @family data
@@ -40,38 +38,20 @@ bcb_data = function(series, start_date = NULL, end_date = NULL) {
   parse_bcb_data(json, series)
 }
 
-parse_bcb_data = function(json, series) {
-  if (length(json) == 0L) {
-    return(as.data.table(list(date = as.Date(character()), key = character(), value = numeric())))
-  }
-  data = valor = NULL
-  dt = rbindlist(json, fill = TRUE)
-  dt[, let(
-    date = as.Date(data, "%d/%m/%Y"),
-    key = as.character(series),
-    value = as.numeric(valor)
-  )]
-  dt[, c("data", "valor") := NULL]
-  setcolorder(dt, c("date", "key", "value"))
-  dt[]
-}
-
 #' Fetch Banco Central do Brasil (BCB) exchange rates
 #'
-#' Retrieve PTAX foreign exchange reference rates from the Banco Central do Brasil Olinda API. The
-#' rates are the closing (Fechamento) bid and ask quotations expressed in Brazilian real (BRL) per
-#' unit of the foreign currency.
+#' Retrieve PTAX foreign exchange reference rates from the Banco Central do Brasil Olinda API. The rates are the closing
+#' (Fechamento) bid and ask quotations expressed in Brazilian real (BRL) per unit of the foreign currency.
 #'
 #' Rates are published only on business days, so weekends and holidays return no rows.
 #'
 #' @param currency (`character()`)\cr
-#'   One or more ISO 4217 currency codes (e.g. `"USD"`, `c("USD", "EUR")`). See [bcb_currencies()]
-#'   for the available currencies.
+#'   One or more ISO 4217 currency codes (e.g. `"USD"`, `c("USD", "EUR")`).
+#'   See [bcb_currencies()] for the available currencies.
 #' @param start_date (`Date(1)` | `character(1)`)\cr
 #'   Start date of the data (e.g., `"2024-01-01"`).
-#' @param end_date (`NULL` | `Date(1)` | `character(1)`)\cr
-#'   End date of the data, in the same format as start_date. If `NULL`, the `start_date` is used.
-#'   Default `NULL`.
+#' @param end_date (`Date(1)` | `character(1)` | `NULL`)\cr
+#'   End date of the data, in the same format as start_date. If `NULL`, the `start_date` is used. Default `NULL`.
 #' @returns A [data.table::data.table()] with columns `date`, `currency`, `bid`, and `ask`.
 #' @source <https://dadosabertos.bcb.gov.br/>
 #' @family data
@@ -91,10 +71,10 @@ bcb_fx_rates = function(currency, start_date, end_date = NULL) {
   end_date = end_date %||% start_date
 
   currency = toupper(currency)
-  rbindlist(map(currency, function(cur) {
+  map_dtr(currency, function(cur) {
     json = bcb_ptax(cur, start_date, end_date)
     parse_bcb_fx_rates(json, cur)
-  }))
+  })
 }
 
 #' Fetch Banco Central do Brasil (BCB) currencies
@@ -114,37 +94,26 @@ bcb_currencies = function() {
   parse_bcb_currencies(json)
 }
 
-parse_bcb_currencies = function(json) {
-  value = json$value
-  data.table(
-    code = map_chr(value, "simbolo"),
-    name = map_chr(value, "nomeFormatado"),
-    type = map_chr(value, "tipoMoeda")
-  )
-}
-
 #' Fetch Banco Central do Brasil (BCB) market expectations
 #'
-#' Retrieve market expectations from the Banco Central do Brasil Focus survey (Relatório Focus) via
-#' the Olinda API. Each row is the summary of survey responses collected on a given date for a future
-#' reference period.
+#' Retrieve market expectations from the Banco Central do Brasil Focus survey (Relatório Focus) via the Olinda API.
+#' Each row is the summary of survey responses collected on a given date for a future reference period.
 #'
-#' Querying without a filter returns the full history, which is large; supplying `indicator` and/or a
-#' date range is recommended.
+#' Querying without a filter returns the full history, which is large; supplying `indicator` and/or a date range is
+#' recommended.
 #'
 #' @param type (`character(1)`)\cr
 #'   The forecast horizon. One of `"annual"`, `"monthly"`, or `"quarterly"`. Default `"annual"`.
-#' @param indicator (`NULL` | `character(1)`)\cr
-#'   The economic indicator to filter on (e.g. `"IPCA"`, `"Selic"`, `"Câmbio"`). If `NULL`, all
-#'   indicators are returned. Default `NULL`.
-#' @param start_date (`NULL` | `Date(1)` | `character(1)`)\cr
-#'   Start of the survey date range (e.g., `"2024-01-01"`). If `NULL`, no lower bound is applied.
+#' @param indicator (`character(1)` | `NULL`)\cr
+#'   The economic indicator to filter on (e.g. `"IPCA"`, `"Selic"`, `"Câmbio"`). If `NULL`, all indicators are returned.
 #'   Default `NULL`.
-#' @param end_date (`NULL` | `Date(1)` | `character(1)`)\cr
-#'   End of the survey date range, in the same format as start_date. If `NULL`, no upper bound is
-#'   applied. Default `NULL`.
-#' @returns A [data.table::data.table()] with columns `date`, `indicator`, `detail`, `reference`,
-#'   `mean`, `median`, `sd`, `min`, `max`, `respondents`, and `base`.
+#' @param start_date (`Date(1)` | `character(1)` | `NULL`)\cr
+#'   Start of the survey date range (e.g., `"2024-01-01"`). If `NULL`, no lower bound is applied. Default `NULL`.
+#' @param end_date (`Date(1)` | `character(1)` | `NULL`)\cr
+#'   End of the survey date range, in the same format as start_date. If `NULL`, no upper bound is applied.
+#'   Default `NULL`.
+#' @returns A [data.table::data.table()] with columns `date`, `indicator`, `detail`, `reference`, `mean`, `median`,
+#'   `sd`, `min`, `max`, `respondents`, and `base`.
 #' @source <https://dadosabertos.bcb.gov.br/>
 #' @family data
 #' @export
@@ -165,61 +134,22 @@ bcb_expectations = function(type = "annual", indicator = NULL, start_date = NULL
     monthly = "ExpectativaMercadoMensais",
     quarterly = "ExpectativasMercadoTrimestrais"
   )
-  filter = bcb_odata_filter(
-    indicator %&&% sprintf("Indicador eq '%s'", indicator),
-    start_date %&&% sprintf("Data ge '%s'", format(start_date)),
-    end_date %&&% sprintf("Data le '%s'", format(end_date))
-  )
-  json = bcb_olinda("Expectativas", resource, `$filter` = filter, `$orderby` = "Data")
+  json = bcb_focus(resource, indicator, start_date, end_date)
   parse_bcb_expectations(json)
-}
-
-parse_bcb_expectations = function(json) {
-  value = json$value
-  if (length(value) == 0L) {
-    return(data.table(
-      date = as.Date(character()),
-      indicator = character(),
-      detail = character(),
-      reference = character(),
-      mean = numeric(),
-      median = numeric(),
-      sd = numeric(),
-      min = numeric(),
-      max = numeric(),
-      respondents = integer(),
-      base = integer()
-    ))
-  }
-  data.table(
-    date = as.Date(map_chr(value, "Data")),
-    indicator = map_chr(value, "Indicador"),
-    detail = map_chr(value, \(x) x$IndicadorDetalhe %||% NA_character_),
-    reference = map_chr(value, "DataReferencia"),
-    mean = map_dbl(value, \(x) as.numeric(x$Media)),
-    median = map_dbl(value, \(x) as.numeric(x$Mediana)),
-    sd = map_dbl(value, \(x) as.numeric(x$DesvioPadrao %||% NA_real_)),
-    min = map_dbl(value, \(x) as.numeric(x$Minimo %||% NA_real_)),
-    max = map_dbl(value, \(x) as.numeric(x$Maximo %||% NA_real_)),
-    respondents = map_int(value, \(x) as.integer(x$numeroRespondentes %||% NA_integer_)),
-    base = map_int(value, \(x) as.integer(x$baseCalculo %||% NA_integer_))
-  )
 }
 
 #' Fetch Banco Central do Brasil (BCB) Top-5 market expectations
 #'
-#' Retrieve the Top-5 market expectations from the Banco Central do Brasil Focus survey (Relatório
-#' Focus) via the Olinda API. The Top-5 ranking summarises the forecasts of the institutions with
-#' the most accurate projections for a given indicator.
+#' Retrieve the Top-5 market expectations from the Banco Central do Brasil Focus survey (Relatório Focus) via the Olinda
+#' API. The Top-5 ranking summarises the forecasts of the institutions with the most accurate projections for a given
+#' indicator.
 #'
 #' @param type (`character(1)`)\cr
-#'   The forecast horizon. One of `"annual"`, `"monthly"`, `"quarterly"`, or `"selic"`. Default
-#'   `"annual"`.
+#'   The forecast horizon. One of `"annual"`, `"monthly"`, `"quarterly"`, or `"selic"`. Default `"annual"`.
 #' @inheritParams bcb_expectations
-#' @returns A [data.table::data.table()] with columns `date`, `indicator`, `type_calc`, `reference`,
-#'   `mean`, `median`, `sd`, `min`, and `max`. The `type_calc` column holds the ranking horizon
-#'   (`"C"` short, `"M"` medium, or `"L"` long term). For `type = "selic"` the `reference` column
-#'   holds the COPOM meeting (e.g. `"R4/2026"`).
+#' @returns A [data.table::data.table()] with columns `date`, `indicator`, `type_calc`, `reference`, `mean`, `median`,
+#'   `sd`, `min`, and `max`. The `type_calc` column holds the ranking horizon (`"C"` short, `"M"` medium, or `"L"` long
+#'   term). For `type = "selic"` the `reference` column holds the COPOM meeting (e.g. `"R4/2026"`).
 #' @source <https://dadosabertos.bcb.gov.br/>
 #' @family data
 #' @export
@@ -246,56 +176,21 @@ bcb_top5 = function(type = "annual", indicator = NULL, start_date = NULL, end_da
   )
   # the Selic Top-5 resource names its indicator property in lower case
   indic_field = if (type == "selic") "indicador" else "Indicador"
-  filter = bcb_odata_filter(
-    indicator %&&% sprintf("%s eq '%s'", indic_field, indicator),
-    start_date %&&% sprintf("Data ge '%s'", format(start_date)),
-    end_date %&&% sprintf("Data le '%s'", format(end_date))
-  )
-  json = bcb_olinda("Expectativas", resource, `$filter` = filter, `$orderby` = "Data")
+  json = bcb_focus(resource, indicator, start_date, end_date, field = indic_field)
   parse_bcb_top5(json)
-}
-
-parse_bcb_top5 = function(json) {
-  value = json$value
-  if (length(value) == 0L) {
-    return(data.table(
-      date = as.Date(character()),
-      indicator = character(),
-      type_calc = character(),
-      reference = character(),
-      mean = numeric(),
-      median = numeric(),
-      sd = numeric(),
-      min = numeric(),
-      max = numeric()
-    ))
-  }
-  # the Selic Top-5 resource uses lower-case field names and `reuniao` for the reference
-  data.table(
-    date = as.Date(map_chr(value, "Data")),
-    indicator = map_chr(value, \(x) x$Indicador %||% x$indicador),
-    type_calc = map_chr(value, \(x) x$tipoCalculo %||% NA_character_),
-    reference = map_chr(value, \(x) x$DataReferencia %||% x$reuniao %||% NA_character_),
-    mean = map_dbl(value, \(x) as.numeric(x$Media %||% x$media)),
-    median = map_dbl(value, \(x) as.numeric(x$Mediana %||% x$mediana)),
-    sd = map_dbl(value, \(x) as.numeric(x$DesvioPadrao %||% x$desvioPadrao %||% NA_real_)),
-    min = map_dbl(value, \(x) as.numeric(x$Minimo %||% x$minimo %||% NA_real_)),
-    max = map_dbl(value, \(x) as.numeric(x$Maximo %||% x$maximo %||% NA_real_))
-  )
 }
 
 #' Fetch Banco Central do Brasil (BCB) inflation expectations
 #'
-#' Retrieve the rolling 12- or 24-month inflation expectations from the Banco Central do Brasil
-#' Focus survey (Relatório Focus) via the Olinda API.
+#' Retrieve the rolling 12- or 24-month inflation expectations from the Banco Central do Brasil Focus survey (Relatório
+#' Focus) via the Olinda API.
 #'
 #' @param horizon (`character(1)`)\cr
-#'   The forecast horizon, either `"12m"` (next 12 months) or `"24m"` (next 24 months). Default
-#'   `"12m"`.
+#'   The forecast horizon, either `"12m"` (next 12 months) or `"24m"` (next 24 months). Default `"12m"`.
 #' @inheritParams bcb_expectations
-#' @returns A [data.table::data.table()] with columns `date`, `indicator`, `smoothed`, `mean`,
-#'   `median`, `sd`, `min`, `max`, `respondents`, and `base`. The `smoothed` column indicates
-#'   whether the forecast is the smoothed (suavizada) series.
+#' @returns A [data.table::data.table()] with columns `date`, `indicator`, `smoothed`, `mean`, `median`, `sd`, `min`,
+#'   `max`, `respondents`, and `base`. The `smoothed` column indicates whether the forecast is the smoothed (suavizada)
+#'   series.
 #' @source <https://dadosabertos.bcb.gov.br/>
 #' @family data
 #' @export
@@ -315,60 +210,24 @@ bcb_inflation = function(horizon = "12m", indicator = NULL, start_date = NULL, e
     `12m` = "ExpectativasMercadoInflacao12Meses",
     `24m` = "ExpectativasMercadoInflacao24Meses"
   )
-  filter = bcb_odata_filter(
-    indicator %&&% sprintf("Indicador eq '%s'", indicator),
-    start_date %&&% sprintf("Data ge '%s'", format(start_date)),
-    end_date %&&% sprintf("Data le '%s'", format(end_date))
-  )
-  json = bcb_olinda("Expectativas", resource, `$filter` = filter, `$orderby` = "Data")
+  json = bcb_focus(resource, indicator, start_date, end_date)
   parse_bcb_inflation(json)
-}
-
-parse_bcb_inflation = function(json) {
-  value = json$value
-  if (length(value) == 0L) {
-    return(data.table(
-      date = as.Date(character()),
-      indicator = character(),
-      smoothed = logical(),
-      mean = numeric(),
-      median = numeric(),
-      sd = numeric(),
-      min = numeric(),
-      max = numeric(),
-      respondents = integer(),
-      base = integer()
-    ))
-  }
-  data.table(
-    date = as.Date(map_chr(value, "Data")),
-    indicator = map_chr(value, "Indicador"),
-    smoothed = map_chr(value, \(x) x$Suavizada %||% NA_character_) == "S",
-    mean = map_dbl(value, \(x) as.numeric(x$Media)),
-    median = map_dbl(value, \(x) as.numeric(x$Mediana)),
-    sd = map_dbl(value, \(x) as.numeric(x$DesvioPadrao %||% NA_real_)),
-    min = map_dbl(value, \(x) as.numeric(x$Minimo %||% NA_real_)),
-    max = map_dbl(value, \(x) as.numeric(x$Maximo %||% NA_real_)),
-    respondents = map_int(value, \(x) as.integer(x$numeroRespondentes %||% NA_integer_)),
-    base = map_int(value, \(x) as.integer(x$baseCalculo %||% NA_integer_))
-  )
 }
 
 #' Fetch Banco Central do Brasil (BCB) Selic expectations
 #'
-#' Retrieve market expectations for the Selic target rate from the Banco Central do Brasil Focus
-#' survey (Relatório Focus) via the Olinda API. Each row summarises the forecasts collected on a
-#' given survey date for a future COPOM meeting.
+#' Retrieve market expectations for the Selic target rate from the Banco Central do Brasil Focus survey (Relatório
+#' Focus) via the Olinda API. Each row summarises the forecasts collected on a given survey date for a future COPOM
+#' meeting.
 #'
-#' @param start_date (`NULL` | `Date(1)` | `character(1)`)\cr
-#'   Start of the survey date range (e.g., `"2024-01-01"`). If `NULL`, no lower bound is applied.
+#' @param start_date (`Date(1)` | `character(1)` | `NULL`)\cr
+#'   Start of the survey date range (e.g., `"2024-01-01"`). If `NULL`, no lower bound is applied. Default `NULL`.
+#' @param end_date (`Date(1)` | `character(1)` | `NULL`)\cr
+#'   End of the survey date range, in the same format as start_date. If `NULL`, no upper bound is applied.
 #'   Default `NULL`.
-#' @param end_date (`NULL` | `Date(1)` | `character(1)`)\cr
-#'   End of the survey date range, in the same format as start_date. If `NULL`, no upper bound is
-#'   applied. Default `NULL`.
-#' @returns A [data.table::data.table()] with columns `date`, `meeting`, `mean`, `median`, `sd`,
-#'   `min`, `max`, `respondents`, and `base`. The `meeting` column identifies the COPOM meeting the
-#'   forecast refers to (e.g. `"R3/2028"`).
+#' @returns A [data.table::data.table()] with columns `date`, `meeting`, `mean`, `median`, `sd`, `min`, `max`,
+#'   `respondents`, and `base`. The `meeting` column identifies the COPOM meeting the forecast refers to (e.g.
+#'   `"R3/2028"`).
 #' @source <https://dadosabertos.bcb.gov.br/>
 #' @family data
 #' @export
@@ -380,67 +239,105 @@ bcb_selic = function(start_date = NULL, end_date = NULL) {
   start_date = assert_dateish(start_date, null.ok = TRUE)
   end_date = assert_dateish(end_date, null.ok = TRUE)
 
-  filter = bcb_odata_filter(
-    start_date %&&% sprintf("Data ge '%s'", format(start_date)),
-    end_date %&&% sprintf("Data le '%s'", format(end_date))
-  )
-  json = bcb_olinda(
-    "Expectativas",
-    "ExpectativasMercadoSelic",
-    `$filter` = filter,
-    `$orderby` = "Data"
-  )
+  json = bcb_focus("ExpectativasMercadoSelic", start_date = start_date, end_date = end_date)
   parse_bcb_selic(json)
 }
 
-parse_bcb_selic = function(json) {
-  value = json$value
-  if (length(value) == 0L) {
-    return(data.table(
-      date = as.Date(character()),
-      meeting = character(),
-      mean = numeric(),
-      median = numeric(),
-      sd = numeric(),
-      min = numeric(),
-      max = numeric(),
-      respondents = integer(),
-      base = integer()
-    ))
+parse_bcb_data = function(json, series) {
+  if (length(json) == 0L) {
+    return(as.data.table(list(date = as.Date(character()), key = character(), value = numeric())))
   }
-  data.table(
-    date = as.Date(map_chr(value, "Data")),
-    meeting = map_chr(value, \(x) x$Reuniao %||% NA_character_),
-    mean = map_dbl(value, \(x) as.numeric(x$Media)),
-    median = map_dbl(value, \(x) as.numeric(x$Mediana)),
-    sd = map_dbl(value, \(x) as.numeric(x$DesvioPadrao %||% NA_real_)),
-    min = map_dbl(value, \(x) as.numeric(x$Minimo %||% NA_real_)),
-    max = map_dbl(value, \(x) as.numeric(x$Maximo %||% NA_real_)),
-    respondents = map_int(value, \(x) as.integer(x$numeroRespondentes %||% NA_integer_)),
-    base = map_int(value, \(x) as.integer(x$baseCalculo %||% NA_integer_))
-  )
-}
-
-bcb_odata_filter = function(...) {
-  clauses = c(...)
-  if (length(clauses) > 0L) paste(clauses, collapse = " and ") else NULL
+  value = NULL
+  dt = setnames(rbindlist(json, fill = TRUE), c("data", "valor"), c("date", "value"))
+  dt[, let(
+    date = as.Date(date, "%d/%m/%Y"),
+    key = as.character(series),
+    value = as.numeric(value)
+  )]
+  setcolorder(dt, c("date", "key", "value"))
+  dt[]
 }
 
 parse_bcb_fx_rates = function(json, currency) {
   value = json$value
-  if (length(value) == 0L) {
-    return(data.table(
-      date = as.Date(character()),
-      currency = character(),
-      bid = numeric(),
-      ask = numeric()
-    ))
-  }
   data.table(
     date = as.Date(map_chr(value, "dataHoraCotacao")),
     currency = currency,
     bid = map_dbl(value, "cotacaoCompra"),
     ask = map_dbl(value, "cotacaoVenda")
+  )
+}
+
+parse_bcb_currencies = function(json) {
+  value = json$value
+  data.table(
+    code = map_chr(value, "simbolo"),
+    name = map_chr(value, "nomeFormatado"),
+    type = map_chr(value, "tipoMoeda")
+  )
+}
+
+parse_bcb_expectations = function(json) {
+  value = json$value
+  data.table(
+    date = as.Date(map_chr(value, "Data")),
+    indicator = map_chr(value, "Indicador"),
+    detail = pluck_chr(value, "IndicadorDetalhe"),
+    reference = map_chr(value, "DataReferencia"),
+    mean = pluck_dbl(value, "Media"),
+    median = pluck_dbl(value, "Mediana"),
+    sd = pluck_dbl(value, "DesvioPadrao"),
+    min = pluck_dbl(value, "Minimo"),
+    max = pluck_dbl(value, "Maximo"),
+    respondents = pluck_int(value, "numeroRespondentes"),
+    base = pluck_int(value, "baseCalculo")
+  )
+}
+
+parse_bcb_top5 = function(json) {
+  # the Selic Top-5 resource uses lower-case field names and `reuniao` for the reference
+  value = map(json$value, \(x) setNames(x, tolower(names(x))))
+  data.table(
+    date = as.Date(map_chr(value, "data")),
+    indicator = map_chr(value, "indicador"),
+    type_calc = pluck_chr(value, "tipocalculo"),
+    reference = map_chr(value, \(x) x$datareferencia %||% x$reuniao %||% NA_character_),
+    mean = pluck_dbl(value, "media"),
+    median = pluck_dbl(value, "mediana"),
+    sd = pluck_dbl(value, "desviopadrao"),
+    min = pluck_dbl(value, "minimo"),
+    max = pluck_dbl(value, "maximo")
+  )
+}
+
+parse_bcb_inflation = function(json) {
+  value = json$value
+  data.table(
+    date = as.Date(map_chr(value, "Data")),
+    indicator = map_chr(value, "Indicador"),
+    smoothed = pluck_chr(value, "Suavizada") == "S",
+    mean = pluck_dbl(value, "Media"),
+    median = pluck_dbl(value, "Mediana"),
+    sd = pluck_dbl(value, "DesvioPadrao"),
+    min = pluck_dbl(value, "Minimo"),
+    max = pluck_dbl(value, "Maximo"),
+    respondents = pluck_int(value, "numeroRespondentes"),
+    base = pluck_int(value, "baseCalculo")
+  )
+}
+
+parse_bcb_selic = function(json) {
+  value = json$value
+  data.table(
+    date = as.Date(map_chr(value, "Data")),
+    meeting = pluck_chr(value, "Reuniao"),
+    mean = pluck_dbl(value, "Media"),
+    median = pluck_dbl(value, "Mediana"),
+    sd = pluck_dbl(value, "DesvioPadrao"),
+    min = pluck_dbl(value, "Minimo"),
+    max = pluck_dbl(value, "Maximo"),
+    respondents = pluck_int(value, "numeroRespondentes"),
+    base = pluck_int(value, "baseCalculo")
   )
 }
 
@@ -454,10 +351,7 @@ bcb = function(series, ...) {
 }
 
 bcb_ptax = function(currency, start_date, end_date) {
-  resource = paste0(
-    "CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,",
-    "dataFinalCotacao=@dataFinalCotacao)"
-  )
+  resource = "CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
   bcb_olinda(
     "PTAX",
     resource,
@@ -467,6 +361,26 @@ bcb_ptax = function(currency, start_date, end_date) {
     `$filter` = "tipoBoletim eq 'Fechamento'",
     `$select` = "cotacaoCompra,cotacaoVenda,dataHoraCotacao"
   )
+}
+
+bcb_focus = function(
+  resource,
+  indicator = NULL,
+  start_date = NULL,
+  end_date = NULL,
+  field = "Indicador"
+) {
+  filter = bcb_odata_filter(
+    indicator %&&% sprintf("%s eq '%s'", field, indicator),
+    start_date %&&% sprintf("Data ge '%s'", format(start_date)),
+    end_date %&&% sprintf("Data le '%s'", format(end_date))
+  )
+  bcb_olinda("Expectativas", resource, `$filter` = filter, `$orderby` = "Data")
+}
+
+bcb_odata_filter = function(...) {
+  clauses = c(...)
+  if (length(clauses) > 0L) paste(clauses, collapse = " and ") else NULL
 }
 
 bcb_olinda = function(service, resource, ...) {
@@ -480,5 +394,13 @@ bcb_olinda = function(service, resource, ...) {
 }
 
 bcb_error_body = function(resp) {
-  resp_body_string(resp, "UTF-8")
+  if (!resp_has_body(resp)) {
+    return()
+  }
+  if (resp_is_json(resp)) {
+    json = resp_body_json(resp)
+    c(json[["erro"]], json[["error"]], json[["message"]])
+  } else if (!identical(resp_content_type(resp), "text/html")) {
+    resp_body_string(resp, "UTF-8")
+  }
 }

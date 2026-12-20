@@ -10,7 +10,7 @@
 bdp_domain(domain_id = NULL, lang = "en")
 }
 \arguments{
-\item{domain_id}{(\code{NULL} | \code{integer(1)})\cr
+\item{domain_id}{(\code{integer(1)} | \code{NULL})\cr
 Optional domain ID. If \code{NULL}, all domains are returned.}
 
 \item{lang}{(\code{character(1)})\cr
@@ -20,8 +20,7 @@ Language for labels, either \code{"en"} or \code{"pt"}.}
 A \code{\link[data.table:data.table]{data.table::data.table()}} with available domains.
 }
 \description{
-Retrieve the list of available statistical domains from the BPstat API, or details for a single
-domain.
+Retrieve the list of available statistical domains from the BPstat API, or details for a single domain.
 }
 \examples{
 \dontshow{if (curl::has_internet()) withAutoprint(\{ # examplesIf}
@@ -36,6 +35,8 @@ Other metadata:
 \code{\link[=bbk_dimension]{bbk_dimension()}},
 \code{\link[=bbk_metadata]{bbk_metadata()}},
 \code{\link[=bcb_currencies]{bcb_currencies()}},
+\code{\link[=bcra_currencies]{bcra_currencies()}},
+\code{\link[=bcra_series]{bcra_series()}},
 \code{\link[=bdf_dimension]{bdf_dimension()}},
 \code{\link[=bdp_dataset]{bdp_dataset()}},
 \code{\link[=bdp_dimension]{bdp_dimension()}},
@@ -60,6 +61,7 @@ Other metadata:
 \code{\link[=onb_hierarchy]{onb_hierarchy()}},
 \code{\link[=onb_metadata]{onb_metadata()}},
 \code{\link[=onb_toc]{onb_toc()}},
+\code{\link[=sarb_releases]{sarb_releases()}},
 \code{\link[=snb_dimension]{snb_dimension()}},
 \code{\link[=snb_metadata]{snb_metadata()}},
 \code{\link[=snb_toc]{snb_toc()}},

@@ -4,12 +4,11 @@
 #'
 #' @param flow (`character(1)`)\cr
 #'   The dataflow to query. See [bis_metadata()] for available dataflows.
-#' @param key (`NULL` | `character()`)\cr
-#'   The series keys to query using dot-separated dimension values
-#'   (e.g., `"M.CH"`). Use `+` for multiple values in one dimension
-#'   (e.g., `"M.CH+US"`). If `NULL`, all data for the flow is returned.
+#' @param key (`character()` | `NULL`)\cr
+#'   The series keys to query using dot-separated dimension values (e.g., `"M.CH"`).
+#'   Use `+` for multiple values in one dimension (e.g., `"M.CH+US"`). If `NULL`, all data for the flow is returned.
 #'   Default `NULL`.
-#' @param start_period (`NULL` | `character(1)` | `integer(1)`)\cr
+#' @param start_period (`character(1)` | `integer(1)` | `NULL`)\cr
 #'   Start date of the data. Supported formats:
 #'   * YYYY for annual data (e.g., `2019`)
 #'   * YYYY-S\[1-2\] for semi-annual data (e.g., `"2019-S1"`)
@@ -17,21 +16,19 @@
 #'   * YYYY-MM for monthly data (e.g., `"2019-01"`)
 #'   * YYYY-MM-DD for daily data (e.g., `"2019-01-01"`)
 #'
-#'   If `NULL`, no start date restriction is applied (data retrieved from the earliest available
-#'   date). Default `NULL`.
-#' @param end_period (`NULL` | `character(1)` | `integer(1)`)\cr
-#'   End date of the data, in the same format as start_period. If `NULL`, no end date restriction is
-#'   applied (data retrieved up to the most recent available date). Default `NULL`.
-#' @param first_n (`NULL` | `numeric(1)`)\cr
-#'   Number of observations to retrieve from the start of the series. If `NULL`, no restriction is
-#'   applied. Default `NULL`.
-#' @param last_n (`NULL` | `numeric(1)`)\cr
-#'   Number of observations to retrieve from the end of the series. If `NULL`, no restriction is
-#'   applied. Default `NULL`.
-#' @param updated_after (`NULL` | `character(1)` | `Date(1)` | `POSIXct(1)`)\cr
-#'   Retrieve only observations updated after the given timestamp (e.g.,
-#'   `"2024-06-01T00:00:00"`). Useful for incremental retrieval. If `NULL`, no restriction is
-#'   applied. Default `NULL`.
+#'   If `NULL`, no start date restriction is applied (data retrieved from the earliest available date). Default `NULL`.
+#' @param end_period (`character(1)` | `integer(1)` | `NULL`)\cr
+#'   End date of the data, in the same format as start_period. If `NULL`, no end date restriction is applied (data
+#'   retrieved up to the most recent available date). Default `NULL`.
+#' @param first_n (`numeric(1)` | `NULL`)\cr
+#'   Number of observations to retrieve from the start of the series. If `NULL`, no restriction is applied.
+#'   Default `NULL`.
+#' @param last_n (`numeric(1)` | `NULL`)\cr
+#'   Number of observations to retrieve from the end of the series. If `NULL`, no restriction is applied.
+#'   Default `NULL`.
+#' @param updated_after (`character(1)` | `Date(1)` | `POSIXct(1)` | `NULL`)\cr
+#'   Retrieve only observations updated after the given timestamp (e.g., `"2024-06-01T00:00:00"`).
+#'   Useful for incremental retrieval. If `NULL`, no restriction is applied. Default `NULL`.
 #' @returns A [data.table::data.table()] with the requested data.
 #' @source <https://stats.bis.org/api-doc/v1/>
 #' @family data
@@ -64,7 +61,7 @@ bis_data = function(
   resource = sdmx_data_resource(flow, key)
   xml = bis(
     resource,
-    accept = "application/vnd.sdmx.genericdata+xml;version=2.1",
+    accept = sdmx_generic_data,
     startPeriod = start_period,
     endPeriod = end_period,
     firstNObservations = first_n,
@@ -79,9 +76,8 @@ bis_data = function(
 #' Retrieve metadata from the BIS SDMX Web Service.
 #'
 #' @param type (`character(1)`)\cr
-#'   The type of metadata to query.
-#'   One of: `"datastructure"`, `"dataflow"`, `"codelist"`, or `"concept"`.
-#' @param id (`NULL` | `character(1)`)\cr
+#'   The type of metadata to query. One of: `"datastructure"`, `"dataflow"`, `"codelist"`, or `"concept"`.
+#' @param id (`character(1)` | `NULL`)\cr
 #'   The id to query. Default `NULL`.
 #' @returns A [data.table::data.table()] with the requested metadata.
 #' @source <https://stats.bis.org/api-doc/v1/>
@@ -133,60 +129,25 @@ bis_dimension = function(id) {
 }
 
 parse_bis_data = function(xml) {
-  series = xml2::xml_find_all(xml, ".//generic:Series")
-  res = map(series, function(x) {
-    series_key = x |>
-      xml2::xml_find_first(".//generic:SeriesKey") |>
-      xml2::xml_children()
-    nms = series_key |>
-      xml2::xml_attr("id") |>
-      tolower()
-    series_key = series_key |>
-      xml2::xml_attr("value") |>
-      setNames(nms) |>
-      as.list()
-
-    attrs = x |>
-      xml2::xml_find_first("./generic:Attributes") |>
-      xml2::xml_children()
-    nms = attrs |>
-      xml2::xml_attr("id") |>
-      tolower()
-    attrs = attrs |>
-      xml2::xml_attr("value") |>
-      setNames(nms) |>
-      as.list()
-
-    data = c(series_key, attrs)
-    data$key = paste(series_key, collapse = ".")
-    data$freq = sdmx_freq(data[["freq"]])
-    data$title = trimws(data[["title"]] %||% data[["title_ts"]] %||% NA_character_)
-
-    entries = xml2::xml_find_all(x, ".//generic:Obs[generic:ObsValue]")
-    data$date = entries |>
-      xml2::xml_find_all(".//generic:ObsDimension") |>
-      xml2::xml_attr("value") |>
-      parse_date(data$freq)
-
-    data$value = entries |>
-      xml2::xml_find_all(".//generic:ObsValue") |>
-      xml2::xml_attr("value") |>
-      as.numeric()
-
-    as.data.table(data)
-  })
-  res = res |>
-    rbindlist(fill = TRUE) |>
-    setcolorder(col_order, skip_absent = TRUE)
-  res[]
+  ns = xml2::xml_ns(xml)
+  series = xml2::xml_find_all(xml, ".//generic:Series", ns)
+  dt = map_dtr(
+    series,
+    function(x) {
+      series_key = sdmx_values(x, "SeriesKey", ns)
+      data = c(series_key, sdmx_values(x, "Attributes", ns))
+      data$key = paste(series_key, collapse = ".")
+      data$freq = sdmx_freq(data[["freq"]])
+      data$title = trimws(data[["title"]] %||% data[["title_ts"]] %||% NA_character_)
+      data[c("date", "value")] = sdmx_obs(x, data$freq, ns)
+      as.data.table(data)
+    },
+    .fill = TRUE
+  )
+  setcolorder(dt, col_order, skip_absent = TRUE)
+  dt[]
 }
 
 bis = function(resource, ..., accept = NULL) {
-  sdmx_request(
-    "https://stats.bis.org/api/v1",
-    resource = resource,
-    error_body = \(resp) sdmx_error_body(resp),
-    accept = accept,
-    ...
-  )
+  sdmx_request("https://stats.bis.org/api/v1", resource, ..., accept = accept)
 }
